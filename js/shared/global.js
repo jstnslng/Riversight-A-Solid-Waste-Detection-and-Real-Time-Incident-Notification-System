@@ -1,5 +1,5 @@
 import { auth, clearAuthSessions } from './firebase-config.js';
-import { signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initNotifications } from "./notifications.js";
 import { applySavedAppearance } from "./settings-preferences.js";
 
@@ -19,11 +19,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       clearAuthSessions();
       sessionStorage.clear();
-      window.location.href = link.dataset.logoutTarget || '../../lib/admin/Admin-Login.html';
+      window.location.href = link.dataset.logoutTarget || '../../lib/Login.html';
     });
   });
 
   initNotifications();
+
+  // --- 2. Logged In Checking Handler ---
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        window.location.href = '../Login.html';
+        return;
+    }
+  });
 
   // --- 3. Profile Dropdown Menu Toggle ---
   const profileToggle = document.querySelector('[data-profile-toggle]');

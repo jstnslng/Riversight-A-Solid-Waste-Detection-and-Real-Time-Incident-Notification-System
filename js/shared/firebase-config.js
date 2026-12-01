@@ -59,7 +59,7 @@ export function saveLoginSession(role, rememberDevice, accountIdentifier = "") {
     }
 }
 
-export function getRememberedAccount(role) {
+export async function getRememberedAccount(role) {
     const session = rememberedSessions[role];
     if (!session) return "";
 

@@ -142,11 +142,6 @@ export function serializeRoiPoints(points) {
     return user;
   }
   onAuthStateChanged(auth, async (user) => {
-    if (!user) {
-      window.location.href = './Admin-Login.html';
-      return;
-    }
-
     try {
       const currentUserRef = doc(db, "users", user.uid);
       const userSnap = await getDoc(currentUserRef);

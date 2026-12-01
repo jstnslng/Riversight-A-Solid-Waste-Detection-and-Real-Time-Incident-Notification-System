@@ -20,23 +20,18 @@ onAuthStateChanged(auth, (user) => {
     }
 });
 
-if (logoutLink) {
-    logoutLink.addEventListener('click', async (e) => {
-        e.preventDefault();
-        sessionStorage.removeItem('riversightAdminSession');
-        localStorage.removeItem('riversightAdminSession');
+// if (logoutLink) {
+//     logoutLink.addEventListener('click', async (e) => {
+//         e.preventDefault();
+//         sessionStorage.removeItem('riversightAdminSession');
+//         localStorage.removeItem('riversightAdminSession');
 
-        try {
-            await signOut(auth);
-        } catch (err) {
-            console.error("Sign out error:", err);
-        } finally {
-            if (role == 'Admin') {
-                window.location.href = './Admin-Login.html';
-            }
-            else {
-                window.location.href = './Monitoring-Login.html';
-            }
-        }
-    });
-}
+//         try {
+//             await signOut(auth);
+//         } catch (err) {
+//             console.error("Sign out error:", err);
+//         } finally {
+//             window.location.href = '../Login.html';
+//         }
+//     });
+// }

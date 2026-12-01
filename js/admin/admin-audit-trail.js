@@ -24,10 +24,6 @@ let auditLogs = [];
 let visibleAuditLogs = [];
 
 onAuthStateChanged(auth, async (user) => {
-    if (!user) {
-        window.location.href = 'Admin-Login.html';
-    }
-
     fetchAuditLogs();
 
 });

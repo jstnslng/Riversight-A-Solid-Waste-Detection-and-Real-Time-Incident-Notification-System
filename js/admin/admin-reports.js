@@ -170,12 +170,8 @@ function updateStats() {
 }
 
 onAuthStateChanged(auth, (user) => {
-    if (user) {
-        fetchReportStats();
-        fetchCameraStats();
-    } else {
-        window.location.href = './Admin-Login.html';
-    }
+    fetchReportStats();
+    fetchCameraStats();
 });
 
 function displayReports(reports){

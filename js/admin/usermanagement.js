@@ -272,11 +272,6 @@ function attachRowActionListeners() {
 }
 
 onAuthStateChanged(auth, async (user) => {
-    if (!user) {
-        window.location.href = './Admin-Login.html';
-        return;
-    }
-
     try {
         const userDocRef = doc(db, "users", user.uid);
         const userDocSnap = await getDoc(userDocRef);
