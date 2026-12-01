@@ -65,7 +65,11 @@
           System Monitoring
         </a>
         <a href="./Admin-Audit-Trail.html" class="nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4"/><path d="M9 12h6M9 15.5h6M9 19h3"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
+            <path d="M14 3.5V8h4" />
+            <path d="M9 12h6M9 15.5h6M9 19h3" />
+          </svg>
           Audit Trail
         </a>
       </nav>
@@ -89,8 +93,11 @@
       <header class="header-row">
         <div class="breadcrumb">Home <span></span> <strong>User Management</strong></div>
 
-      <div class="search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
           <input type="text" placeholder="Search logs, users, actions...">
         </div>
 
@@ -265,9 +272,25 @@
               </tr>
             </thead>
             <tbody>
-              
+
             </tbody>
           </table>
+        </div>
+
+        <div class="table-pagination" id="tablePagination">
+          <span class="pagination-info" id="paginationInfo">Showing 0 - 0 of 0</span>
+          <div class="pagination-controls">
+            <button type="button" class="pagination-btn" id="prevPageBtn" title="Previous 10" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <button type="button" class="pagination-btn" id="nextPageBtn" title="Next 10" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -396,8 +419,8 @@
         </div>
 
         <div class="modal-actions">
-            <button type="button" class="btn-secondary" id="cancelAddBtn">Cancel</button>
-            <button type="submit" class="btn-primary" id="saveAddBtn">Create User</button>
+          <button type="button" class="btn-secondary" id="cancelAddBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveAddBtn">Create User</button>
         </div>
 
       </form>
@@ -423,7 +446,8 @@
       <div class="form-group" style="margin-bottom: 16px;">
         <label>Temporary Password</label>
         <div style="display: flex; gap: 8px;">
-          <input type="text" id="createdPasswordDisplay" readonly style="background: #f8fafc; font-weight: 600; letter-spacing: 0.5px;" />
+          <input type="text" id="createdPasswordDisplay" readonly
+            style="background: #f8fafc; font-weight: 600; letter-spacing: 0.5px;" />
           <button type="button" class="btn-secondary" id="copyPasswordBtn" style="white-space: nowrap;">
             Copy Password
           </button>

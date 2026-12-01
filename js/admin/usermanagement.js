@@ -55,9 +55,17 @@ const barangayFilterSelect = document.getElementById('barangayFilterSelect');
 const secondaryApp = initializeApp(firebaseConfig, "SecondaryAuthApp");
 const secondaryAuth = getAuth(secondaryApp);
 
+const prevPageBtn = document.getElementById('prevPageBtn');
+const nextPageBtn = document.getElementById('nextPageBtn');
+const paginationInfo = document.getElementById('paginationInfo');
+
 let allUsersData = [];
 let currentFilter = 'all';
 let userData = {};
+
+let filteredUsersData = [];
+let currentPage = 1;
+const itemsPerPage = 10;
 
 function getInitials(name = '') {
     const parts = name.trim().split(' ').filter(Boolean);
@@ -105,7 +113,7 @@ function renderUsersTable(usersToRender) {
         const statusKey = (user.status || 'active').toLowerCase();
         tr.setAttribute('data-status', statusKey);
 
-        const formattedStatus = user.status.charAt(0).toUpperCase() + user.status.slice(1);
+        const formattedStatus = statusKey.charAt(0).toUpperCase() + statusKey.slice(1);
 
         const initials = getInitials(`${user.firstname || ''} ${user.lastname || ''}`);
         const roleClass = getRoleBadgeClass(user.role);
@@ -138,6 +146,54 @@ function renderUsersTable(usersToRender) {
     attachRowActionListeners();
 }
 
+function renderPaginatedTable() {
+    const totalItems = filteredUsersData.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+
+    if (currentPage > totalPages) {
+        currentPage = totalPages;
+    }
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+    const paginatedSlice = filteredUsersData.slice(startIndex, endIndex);
+
+    renderUsersTable(paginatedSlice);
+
+    if (paginationInfo) {
+        paginationInfo.textContent = totalItems === 0 
+            ? 'Showing 0 of 0 users' 
+            : `Showing ${startIndex + 1}–${endIndex} of ${totalItems} users`;
+    }
+
+    if (prevPageBtn) {
+        prevPageBtn.disabled = currentPage <= 1;
+        prevPageBtn.style.opacity = currentPage <= 1 ? '0.4' : '1';
+        prevPageBtn.style.cursor = currentPage <= 1 ? 'not-allowed' : 'pointer';
+    }
+
+    if (nextPageBtn) {
+        nextPageBtn.disabled = currentPage >= totalPages;
+        nextPageBtn.style.opacity = currentPage >= totalPages ? '0.4' : '1';
+        nextPageBtn.style.cursor = currentPage >= totalPages ? 'not-allowed' : 'pointer';
+    }
+}
+
+prevPageBtn?.addEventListener('click', () => {
+    if (currentPage > 1) {
+        currentPage--;
+        renderPaginatedTable();
+    }
+});
+
+nextPageBtn?.addEventListener('click', () => {
+    const totalPages = Math.ceil(filteredUsersData.length / itemsPerPage);
+    if (currentPage < totalPages) {
+        currentPage++;
+        renderPaginatedTable();
+    }
+});
+
 function updateStats(users) {
     const total = users.length;
     const active = users.filter(u => (u.status || 'active').toLowerCase() === 'active').length;
@@ -151,13 +207,13 @@ function updateStats(users) {
     if (totalAccountsSub) totalAccountsSub.innerHTML = `<span class="live-dot"></span> ${total} registered accounts`;
 }
 
-function applyFilters() {
+function applyFilters(resetPage = true) {
     const searchQuery = (globalSearchInput?.value || '').toLowerCase().trim();
     const selectedStatus = (statusFilterSelect?.value || 'all').toLowerCase();
     const selectedRole = (roleFilterSelect?.value || 'all').toLowerCase();
     const selectedBarangay = (barangayFilterSelect?.value || 'all').toLowerCase();
 
-    const filteredUsers = allUsersData.filter(user => {
+    filteredUsersData = allUsersData.filter(user => {
         const userStatus = (user.status || 'active').toLowerCase();
         const statusMatch = (selectedStatus === 'all') || (userStatus === selectedStatus);
 
@@ -170,12 +226,12 @@ function applyFilters() {
             userBarangay.includes(selectedBarangay) ||
             userStation.includes(selectedBarangay);
 
-        const name = (user.fullname || '').toLowerCase();
+        const fullName = `${user.firstname || ''} ${user.lastname || ''}`.toLowerCase();
         const email = (user.email_address || user.email || '').toLowerCase();
         const username = (user.username || '').toLowerCase();
 
         const searchMatch = !searchQuery ||
-            name.includes(searchQuery) ||
+            fullName.includes(searchQuery) ||
             email.includes(searchQuery) ||
             username.includes(searchQuery) ||
             userBarangay.includes(searchQuery) ||
@@ -185,13 +241,17 @@ function applyFilters() {
         return statusMatch && roleMatch && barangayMatch && searchMatch;
     });
 
-    renderUsersTable(filteredUsers);
+    if (resetPage) {
+        currentPage = 1;
+    }
+
+    renderPaginatedTable();
 }
 
-statusFilterSelect?.addEventListener('change', applyFilters);
-roleFilterSelect?.addEventListener('change', applyFilters);
-barangayFilterSelect?.addEventListener('change', applyFilters);
-globalSearchInput?.addEventListener('input', applyFilters);
+statusFilterSelect?.addEventListener('change', () => applyFilters(true));
+roleFilterSelect?.addEventListener('change', () => applyFilters(true));
+barangayFilterSelect?.addEventListener('change', () => applyFilters(true));
+globalSearchInput?.addEventListener('input', () => applyFilters(true));
 
 async function fetchUsers() {
     try {
@@ -250,7 +310,7 @@ function attachRowActionListeners() {
                     
                     allUsersData = allUsersData.filter(u => u.id !== userId);
                     updateStats(allUsersData);
-                    applyFilters();
+                    applyFilters(false);
                 } catch (err) {
                     console.error("Failed to delete user:", err);
                     alert("Failed to delete user record.");
@@ -272,6 +332,9 @@ function attachRowActionListeners() {
 }
 
 onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        return;
+    }
     try {
         const userDocRef = doc(db, "users", user.uid);
         const userDocSnap = await getDoc(userDocRef);
@@ -372,7 +435,7 @@ editUserForm?.addEventListener('submit', async (e) => {
         }
 
         updateStats(allUsersData);
-        applyFilters();
+        applyFilters(false);
         closeEditModal();
 
         const editAudit = {
@@ -463,7 +526,7 @@ addUserForm?.addEventListener('submit', async (e) => {
         });
 
         updateStats(allUsersData);
-        applyFilters();
+        applyFilters(true);
         closeAddModal();
         addUserForm.reset();
 

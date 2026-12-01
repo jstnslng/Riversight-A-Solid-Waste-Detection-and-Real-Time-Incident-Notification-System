@@ -20,10 +20,20 @@ const failedActionsStat = document.querySelector('[data-stat-failed-actions]');
 
 const reloadButton = document.getElementById('reloadAuditLogs');
 
+const prevPageBtn = document.getElementById('prevPageBtn');
+const nextPageBtn = document.getElementById('nextPageBtn');
+const paginationInfo = document.getElementById('paginationInfo');
+
 let auditLogs = [];
 let visibleAuditLogs = [];
 
+let currentPage = 1;
+const itemsPerPage = 10;
+
 onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        return;
+    }
     fetchAuditLogs();
 
 });
@@ -155,6 +165,54 @@ function renderTable(rows) {
     `).join('');
 }
 
+function renderPaginatedTable() {
+    const totalItems = visibleAuditLogs.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+
+    if (currentPage > totalPages) {
+        currentPage = totalPages;
+    }
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+    const paginatedSlice = visibleAuditLogs.slice(startIndex, endIndex);
+
+    renderTable(paginatedSlice);
+
+    if (paginationInfo) {
+        paginationInfo.textContent = totalItems === 0 
+            ? 'Showing 0 of 0 events' 
+            : `Showing ${startIndex + 1}–${endIndex} of ${totalItems} events`;
+    }
+
+    if (prevPageBtn) {
+        prevPageBtn.disabled = currentPage <= 1;
+        prevPageBtn.style.opacity = currentPage <= 1 ? '0.4' : '1';
+        prevPageBtn.style.cursor = currentPage <= 1 ? 'not-allowed' : 'pointer';
+    }
+
+    if (nextPageBtn) {
+        nextPageBtn.disabled = currentPage >= totalPages;
+        nextPageBtn.style.opacity = currentPage >= totalPages ? '0.4' : '1';
+        nextPageBtn.style.cursor = currentPage >= totalPages ? 'not-allowed' : 'pointer';
+    }
+}
+
+prevPageBtn?.addEventListener('click', () => {
+    if (currentPage > 1) {
+        currentPage--;
+        renderPaginatedTable();
+    }
+});
+
+nextPageBtn?.addEventListener('click', () => {
+    const totalPages = Math.ceil(visibleAuditLogs.length / itemsPerPage);
+    if (currentPage < totalPages) {
+        currentPage++;
+        renderPaginatedTable();
+    }
+});
+
 function updateStats(rows) {
     const loginEvents = rows.filter((entry) => 
         entry.action.toLowerCase().includes('login')
@@ -174,22 +232,36 @@ function updateStats(rows) {
     if (failedActionsStat) failedActionsStat.textContent = String(failedActions);
 }
 
-function applyFilters() {
+function applyFilters(resetPage = true) {
     const startDate = startDateInput?.value ? new Date(`${startDateInput.value}T00:00:00`) : null;
     const endDate = endDateInput?.value ? new Date(`${endDateInput.value}T23:59:59`) : null;
     const selectedAction = (actionFilterSelect?.value || 'all').toLowerCase();
+    const searchQuery = (globalSearchInput?.value || '').toLowerCase().trim();
 
     const filteredRows = auditLogs.filter((entry) => {
         const timestamp = parseTimestamp(entry.timestamp);
-        const userName = (entry.user || '').toLowerCase();
         const actionMatch = selectedAction === 'all' || entry.action === selectedAction || entry.action.includes(selectedAction);
         const startMatch = !startDate || timestamp >= startDate;
         const endMatch = !endDate || timestamp <= endDate;
-        return actionMatch && startMatch && endMatch;
+
+        const searchMatch = !searchQuery ||
+            (entry.user || '').toLowerCase().includes(searchQuery) ||
+            (entry.role || '').toLowerCase().includes(searchQuery) ||
+            (entry.action || '').toLowerCase().includes(searchQuery) ||
+            (entry.target || '').toLowerCase().includes(searchQuery) ||
+            (entry.details || '').toLowerCase().includes(searchQuery) ||
+            (entry.status || '').toLowerCase().includes(searchQuery);
+
+        return actionMatch && startMatch && endMatch && searchMatch;
     }).sort((left, right) => parseTimestamp(right.timestamp) - parseTimestamp(left.timestamp));
 
     visibleAuditLogs = filteredRows;
-    renderTable(filteredRows);
+
+    if (resetPage) {
+        currentPage = 1;
+    }
+
+    renderPaginatedTable();
     updateStats(filteredRows);
 }
 
@@ -219,21 +291,24 @@ function exportAuditCsv() {
 }
 
 function bindFilters() {
-    [startDateInput, endDateInput,, actionFilterSelect].forEach((control) => {
-        control?.addEventListener('change', applyFilters);
+    [startDateInput, endDateInput, actionFilterSelect].forEach((control) => {
+        control?.addEventListener('change', () => applyFilters(true));
     });
+
+    globalSearchInput?.addEventListener('input', () => applyFilters(true));
 
     if (resetFiltersButton) {
         resetFiltersButton.addEventListener('click', () => {
             if (startDateInput) startDateInput.value = '';
             if (endDateInput) endDateInput.value = '';
-            if (actionFilterSelect) actionFilterSelect.value = 'All Actions';
-            applyFilters();
+            if (actionFilterSelect) actionFilterSelect.value = 'ALL';
+            if (globalSearchInput) globalSearchInput.value = '';
+            applyFilters(true);
         });
     }
 
     if (applyFiltersButton) {
-        applyFiltersButton.addEventListener('click', applyFilters);
+        applyFiltersButton.addEventListener('click', () => applyFilters(true));
     }
 }
 
