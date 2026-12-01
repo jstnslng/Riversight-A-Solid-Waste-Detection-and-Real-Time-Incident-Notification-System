@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../../js/shared/theme-init.js"></script>
-<title>RiverSight — Monitoring Personnel Login</title>
-<link rel="stylesheet" href="../../css/monitoring/Monitoring-Login.css">
-<link rel="stylesheet" href="../../css/shared/global.css">
-<script type="module" src="../../js/monitoring/monitoring-login.js" defer></script>
+<title>RiverSight — Login</title>
+<link rel="stylesheet" href="../css/admin/Admin-Login.css">
+<link rel="stylesheet" href="../css/shared/global.css">
+<script type="module" src="../js/shared/login.js" defer></script>
 </head>
 <body>
 
-  <div class="topbar">Monitoring Personnel Login Module</div>
+  <div class="topbar">RiverSight Login Module</div>
 
   <div class="bg-decor">
     <div class="ring ring1"></div>
@@ -23,27 +23,27 @@
   <div class="main">
     <div class="card">
       <div class="logo-badge">
-        <img src="../../assets/Riversight-logo.png" alt="RiverSight logo">
+        <img src="../assets/Riversight-logo.png" alt="RiverSight logo">
       </div>
       <div class="brand-name">RiverSight</div>
       <div class="brand-tagline">Creek Waterway Monitoring</div>
 
       <form id="loginForm" autocomplete="on">
-        <div class="form-title">Monitoring Personnel Login</div>
-        <div class="form-subtitle">Please enter your credentials to access the live monitor.</div>
+        <div class="form-title">RiverSight Login</div>
+        <div class="form-subtitle">Please enter your credentials to access the system.</div>
         <div class="login-message" id="loginMessage" role="alert" aria-live="assertive" hidden>
           <span class="login-message-icon" aria-hidden="true">!</span>
           <span id="loginMessageText"></span>
         </div>
 
         <div class="field">
-          <label for="username">Username</label>
+          <label for="username">Email</label>
           <div class="input-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <circle cx="12" cy="8" r="4"/>
               <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
             </svg>
-            <input type="text" id="username" name="username" placeholder="monitoring" autocomplete="username" required>
+            <input type="text" id="username" name="username" placeholder="user@gmail.com" autocomplete="email" required>
           </div>
         </div>
 
@@ -72,29 +72,28 @@
           <label for="remember">Remember this device for 30 days</label>
         </div>
 
-        <button type="submit" class="login-btn" id="submitBtn">
-          Log In to Monitor
+        <button type="submit" class="login-btn">
+          Log In to Dashboard
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 12h14M13 6l6 6-6 6"/>
           </svg>
         </button>
-
       </form>
 
       <div class="card-footer">
         <div class="avatar-stack">
           <span></span><span></span><span></span>
         </div>
-        <div class="card-footer-text">QC River Monitoring Team Access Only</div>
+        <div class="card-footer-text">QC River Administrator Team Access Only</div>
       </div>
     </div>
   </div>
 
-  <div class="status-info">
+  <!-- <div class="status-info">
     Node: RV-MNL-00-WAR<br>
     Audit Protocol #103 · Secure Bridge
-  </div>
+  </div> -->
 
-  <script type="module" src="../../js/shared/global.js"></script>
+<script type="module" src="../../js/shared/global.js"></script>
 </body>
 </html>
