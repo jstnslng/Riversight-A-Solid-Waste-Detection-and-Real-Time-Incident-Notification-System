@@ -1,6 +1,7 @@
-import { collection, getDocs, doc, serverTimestamp, setDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { auth, db} from "../shared/firebase-config.js";
+import { getCachedData, setCachedData, invalidateCache } from "../shared/cache.js";
 
 const profileMenu = document.querySelector('[data-profile-menu]');
 const profileToggle = document.querySelector('[data-profile-toggle]');
@@ -38,10 +39,20 @@ onAuthStateChanged(auth, async (user) => {
 
 });
 
-const fetchAuditLogs = async () => {
+const fetchAuditLogs = async (forceRefresh = false) => {
     try {
+        if (!forceRefresh) {
+            const cachedLogs = getCachedData('audit_logs');
+            if (cachedLogs) {
+                auditLogs = cachedLogs;
+                updateFilterDropdowns(auditLogs);
+                applyFilters(true);
+                return;
+            }
+        }
+
         const auditCollectionRef = collection(db, "audit");
-        const q = query(auditCollectionRef, orderBy("timestamp", "desc"));
+        const q = query(auditCollectionRef, orderBy("timestamp", "desc"), limit(100));
         const auditSnapshot = await getDocs(q);
         
         auditLogs = auditSnapshot.docs.map((doc) => {
@@ -59,22 +70,18 @@ const fetchAuditLogs = async () => {
             };
         });
 
+        setCachedData('audit_logs', auditLogs, 5);
         updateFilterDropdowns(auditLogs);
-
-        applyFilters();
+        applyFilters(true);
     } catch (error) {
         console.error("Error fetching audit logs:", error);
-        if (tableBody) {
-            tableBody.innerHTML = `
-                <tr>
-                    <td colspan="5" style="text-align:center; padding:24px; color: var(--danger, red);">
-                        Failed to load audit logs: ${error.message}
-                    </td>
-                </tr>
-            `;
-        }
     }
 };
+
+reloadButton?.addEventListener('click', () => {
+    invalidateCache('audit_logs');
+    fetchAuditLogs(true);
+});
 
 function closeProfileMenu() {
     if (!profileMenu || !profileToggle) return;

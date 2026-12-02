@@ -12,10 +12,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getRtspEmbedIssue, normalizeRtspEmbedUrl } from "../shared/camera-embed.js";
+import { invalidateCache } from "../shared/cache.js";
 
 let data = null;
-
-
 
 export const WASTE_CLASS_CANDIDATES = ['food_pack','non_pla','Composite_Rubber_Textile','Organic','Paper','Plastic'];
 export function verifiedWasteMapping(health, cameraId, now=Date.now()) {
@@ -507,7 +506,7 @@ export function serializeRoiPoints(points) {
       role: "Administrator",
       status: "Success"
     });
-
+    invalidateCache('audit_logs');
     showNotification(`Camera ${camera.camId} deleted successfully.`, "success");
   } catch (error) {
     console.error("Error deleting camera:", error);
@@ -635,6 +634,7 @@ export function serializeRoiPoints(points) {
         status: "Success"
       });
 
+      invalidateCache('audit_logs');
       showNotification("Camera added successfully!", "success");
       closeAddModal();
     } catch (error) {
@@ -685,6 +685,7 @@ export function serializeRoiPoints(points) {
       };
 
       await updateDoc(doc(db, "camera_feeds", editingCameraId), cameraData);
+      invalidateCache('audit_logs');
       showNotification("Camera updated successfully!", "success");
       closeEditModal();
     } catch (error) {

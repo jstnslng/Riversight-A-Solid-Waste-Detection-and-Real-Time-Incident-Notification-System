@@ -7,6 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, updateDoc, serverTimestamp, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { auth, db, saveLoginSession, getRememberedAccount, clearRememberedAccount } from "../shared/firebase-config.js";
+import { invalidateCache } from "../shared/cache.js";
 
 const loginForm = document.getElementById('loginForm');
 const pwInput = document.getElementById('password');
@@ -123,6 +124,7 @@ loginForm.addEventListener('submit', async (e) => {
 
         try {
             await addDoc(collection(db, "audit"), loginAudit);
+            invalidateCache('audit_logs');
         } catch (error) {
             console.warn("Could not record login audit:", error);
         }
@@ -159,6 +161,7 @@ loginForm.addEventListener('submit', async (e) => {
         
         try {
             await addDoc(collection(db, "audit"), failedLoginAudit);
+            invalidateCache('audit_logs');
         } catch (auditError) {
             console.warn("Could not record failed login audit:", auditError);
         }

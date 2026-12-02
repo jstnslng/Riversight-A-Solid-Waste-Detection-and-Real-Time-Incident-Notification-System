@@ -1,5 +1,6 @@
 import { auth, db, firebaseConfig } from "../shared/firebase-config.js";
-import { collection, getDoc, doc, serverTimestamp, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDoc, doc, serverTimestamp, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getCachedData, setCachedData } from "../shared/cache.js";
 import { renderSeverityDistribution } from "./severity-distribution.js";
 import {
     signOut as authSignOut,
@@ -60,16 +61,13 @@ function updateFilterDropdowns(reports) {
 }
 
 function applyFilters() {
-    const selectedStation = stationFilter ? stationFilter.value : 'ALL';
-    const selectedCamera = cameraFilter ? cameraFilter.value : 'ALL';
-    const selectedSeverity = severityFilter ? severityFilter.value : 'ALL';
-    const selectedStatus = statusFilter ? statusFilter.value : 'ALL';
-    const startDate = startDateFilter ? new Date(startDateFilter.value) : null;
-    const endDate = endDateFilter ? new Date(endDateFilter.value) : null;
+    const selectedStation = stationFilter?.value || 'ALL';
+    const selectedCamera = cameraFilter?.value || 'ALL';
+    const selectedSeverity = severityFilter?.value || 'ALL';
+    const selectedStatus = statusFilter?.value || 'ALL';
 
-    if (endDate) {
-        endDate.setHours(23, 59, 59, 999);
-    }
+    const startDate = startDateFilter?.value ? new Date(`${startDateFilter.value}T00:00:00`) : null;
+    const endDate = endDateFilter?.value ? new Date(`${endDateFilter.value}T23:59:59.999`) : null;
 
     const filteredReports = allReports.filter(report => {
         const matchStation = selectedStation === 'ALL' || report.location === selectedStation;
@@ -78,18 +76,20 @@ function applyFilters() {
         const matchStatus = selectedStatus === 'ALL' || (report.status || '').toLowerCase() === selectedStatus.toLowerCase();
 
         let matchDate = true;
-        if (report.timestamp) {
-            const reportDate = report.timestamp.toDate ? report.timestamp.toDate() : new Date(report.timestamp);
+        const reportDate = parseReportDate(report.createdAt || report.timestamp);
+        if (reportDate) {
             if (startDate && reportDate < startDate) {
                 matchDate = false;
             }
             if (endDate && reportDate > endDate) {
                 matchDate = false;
             }
+        } else if (startDate || endDate) {
+            matchDate = false;
         }
 
         return matchStation && matchCamera && matchSeverity && matchStatus && matchDate;
-    })
+    });
 
     displayReports(filteredReports);
 }
@@ -103,14 +103,31 @@ function resetFilters() {
     if (endDateFilter) endDateFilter.value = '';
 }
 
-async function fetchReportStats() {
+async function fetchReportStats(forceRefresh = false) {
     try {
-        const querySnapshot = await getDocs(collection(db, "reports"));
-        allReports = [];
+        if (!forceRefresh) {
+            const cachedReports = getCachedData('reports_list');
+            if (cachedReports) {
+                allReports = cachedReports;
+                updateStats();
+                displayReports(allReports);
+                updateFilterDropdowns(allReports);
+                renderDetectionTrend(allReports);
+                renderMonthlyReports(allReports);
+                renderSeverityDistribution(severityDonutSvg, allReports);
+                renderCameraActivity(allReports, allCameras);
+                return;
+            }
+        }
+
+        const q = query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(200));
+        const querySnapshot = await getDocs(q);
         allReports = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    }));
+            id: doc.id,
+            ...doc.data()
+        }));
+
+        setCachedData('reports_list', allReports, 5);
 
         updateStats();
         displayReports(allReports);
@@ -121,23 +138,34 @@ async function fetchReportStats() {
         renderMonthlyReports(allReports);
         renderSeverityDistribution(severityDonutSvg, allReports);
         renderCameraActivity(allReports, allCameras);
-
     } catch (error) {
         console.error("Error fetching report stats:", error);
     }
 }
 
-async function fetchCameraStats(){
+async function fetchCameraStats(forceRefresh = false) {
     try {
-        const querySnapshot = await getDocs(collection(db, "camera_feeds"));
+        if (!forceRefresh) {
+            const cachedCameras = getCachedData('cameras_list');
+            if (cachedCameras) {
+                allCameras = cachedCameras;
+                updateStats();
+                renderCameraActivity(allReports, allCameras);
+                return;
+            }
+        }
+
+        const q = query(collection(db, "camera_feeds"), limit(100));
+        const querySnapshot = await getDocs(q);
         allCameras = [];
-        querySnapshot.forEach((docSnap ) => {
+        querySnapshot.forEach((docSnap) => {
             allCameras.push(docSnap.data());
         });
+
+        setCachedData('cameras_list', allCameras, 10);
+
         updateStats();
-
         renderCameraActivity(allReports, allCameras);
-
     } catch (error) {
         console.error("Error fetching camera stats:", error);
     }
@@ -170,6 +198,7 @@ function updateStats() {
 }
 
 onAuthStateChanged(auth, (user) => {
+    if (!user) return;
     fetchReportStats();
     fetchCameraStats();
 });
@@ -405,7 +434,7 @@ function renderCameraActivity(reports, cameras) {
 function parseReportDate(ts) {
     if (!ts) return null;
     if (typeof ts.toDate === 'function') return ts.toDate();
-    if (ts.seconds) return new Date(ts.seconds * 1000);
+    if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000);
     const d = new Date(ts);
     return isNaN(d.getTime()) ? null : d;
 }

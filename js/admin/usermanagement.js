@@ -9,7 +9,7 @@ import {
     setDoc,
     getDoc
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-
+import { getCachedData, setCachedData, invalidateCache } from "../shared/cache.js";
 import {
     getAuth,
     createUserWithEmailAndPassword,
@@ -76,7 +76,14 @@ function getInitials(name = '') {
 
 function formatLastActive(timestamp) {
     if (!timestamp) return 'Never';
-    const date = typeof timestamp.toDate === 'function' ? timestamp.toDate() : new Date(timestamp);
+    let date;
+    if (typeof timestamp.toDate === 'function') {
+        date = timestamp.toDate();
+    } else if (timestamp.seconds) {
+        date = new Date(timestamp.seconds * 1000);
+    } else {
+        date = new Date(timestamp);
+    }
     if (isNaN(date.getTime())) return 'Never';
 
     const diffInSeconds = Math.floor((new Date() - date) / 1000);
@@ -253,8 +260,20 @@ roleFilterSelect?.addEventListener('change', () => applyFilters(true));
 barangayFilterSelect?.addEventListener('change', () => applyFilters(true));
 globalSearchInput?.addEventListener('input', () => applyFilters(true));
 
-async function fetchUsers() {
+async function fetchUsers(forceRefresh = false) {
     try {
+        if (!forceRefresh) {
+            const cachedUsers = getCachedData('users_list');
+            if (cachedUsers) {
+                allUsersData = cachedUsers;
+                updateStats(allUsersData);
+                applyFilters();
+                if (loadingOverlay) loadingOverlay.style.display = 'none';
+                if (mainContent) mainContent.style.display = 'block';
+                return;
+            }
+        }
+
         const querySnapshot = await getDocs(collection(db, "users"));
         allUsersData = [];
 
@@ -262,6 +281,7 @@ async function fetchUsers() {
             allUsersData.push({ id: docSnap.id, ...docSnap.data() });
         });
 
+        setCachedData('users_list', allUsersData, 10);
         updateStats(allUsersData);
         applyFilters();
 
@@ -309,6 +329,10 @@ function attachRowActionListeners() {
                     await addDoc(collection(db, "audit"), deletingAudit);
                     
                     allUsersData = allUsersData.filter(u => u.id !== userId);
+
+                    setCachedData('users_list', allUsersData, 10);
+                    invalidateCache('audit_logs');
+                    
                     updateStats(allUsersData);
                     applyFilters(false);
                 } catch (err) {
@@ -434,6 +458,9 @@ editUserForm?.addEventListener('submit', async (e) => {
             allUsersData[index] = { ...allUsersData[index], ...updatedPayload };
         }
 
+        setCachedData('users_list', allUsersData, 10);
+        invalidateCache('audit_logs');
+
         updateStats(allUsersData);
         applyFilters(false);
         closeEditModal();
@@ -524,6 +551,9 @@ addUserForm?.addEventListener('submit', async (e) => {
             id: newUid,
             ...newUserPayload
         });
+
+        setCachedData('users_list', allUsersData, 10);
+        invalidateCache('audit_logs');
 
         updateStats(allUsersData);
         applyFilters(true);
@@ -631,18 +661,3 @@ document.getElementById('copyPasswordBtn')?.addEventListener('click', async () =
         copyBtn.innerText = 'Copied!';
     }
 });
-
-if (logoutLink) {
-    logoutLink.addEventListener('click', async (e) => {
-        e.preventDefault();
-        sessionStorage.removeItem('riversightAdminSession');
-        localStorage.removeItem('riversightAdminSession');
-        try {
-            await signOut(auth);
-        } catch (err) {
-            console.error("Logout error:", err);
-        } finally {
-            window.location.href = './Admin-Login.html';
-        }
-    });
-}

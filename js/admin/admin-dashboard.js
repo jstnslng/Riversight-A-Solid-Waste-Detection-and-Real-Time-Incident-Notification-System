@@ -3,10 +3,14 @@ import { renderSeverityDistribution } from "./severity-distribution.js";
 import {
   collection,
   query,
-  where,
   getDocs,
-  Timestamp,
+  orderBy,
+  limit,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getCachedData, setCachedData } from "../shared/cache.js";
+
+let cachedReportsList = [];
+let cachedCamerasList = [];
 
 // ---------- Helpers ----------
 function startOfDay(date) {
@@ -116,27 +120,24 @@ function renderDetectionTrend(reports) {
 }
 
 // ---------- Total detections in selected range ----------
-async function loadTotalDetections(dateRange) {
+async function loadTotalDetections(dateRange, reports) {
   const periodDays = Math.round((dateRange.end - dateRange.start) / 86400000) + 1;
   const previousEnd = new Date(dateRange.start);
   previousEnd.setDate(previousEnd.getDate() - 1);
   const previousStart = new Date(previousEnd);
   previousStart.setDate(previousStart.getDate() - periodDays + 1);
 
-  const countReports = async (range) => {
-    const q = query(
-      collection(db, "reports"),
-      where("createdAt", ">=", Timestamp.fromDate(range.start)),
-      where("createdAt", "<", Timestamp.fromDate(getEndExclusive(range.end)))
-    );
-    const snapshot = await getDocs(q);
-    return snapshot.size;
-  };
+  const currentExclusiveEnd = getEndExclusive(dateRange.end);
+  const previousExclusiveEnd = getEndExclusive(previousEnd);
 
-  const [currentCount, previousCount] = await Promise.all([
-    countReports(dateRange),
-    countReports({ start: previousStart, end: previousEnd }),
-  ]);
+  const countInRange = (start, endExclusive) =>
+    reports.filter((report) => {
+      const created = parseReportDate(report.createdAt);
+      return created && created >= start && created < endExclusive;
+    }).length;
+
+  const currentCount = countInRange(dateRange.start, currentExclusiveEnd);
+  const previousCount = countInRange(previousStart, previousExclusiveEnd);
 
   setText("total-detections", currentCount);
 
@@ -166,62 +167,59 @@ async function loadTotalDetections(dateRange) {
 }
 
 // ---------- Active Incidents ----------
-async function loadActiveIncidents() {
-  const q = query(
-    collection(db, "reports"),
-    where("status", "in", ["Evaluated", "Dispatched"])
-  );
+async function loadActiveIncidents(reports) {
+  const activeStatuses = ["evaluated", "dispatched"];
+  const count = reports.filter((report) =>
+    activeStatuses.includes((report.status || "").toLowerCase())
+  ).length;
 
-  const snapshot = await getDocs(q);
-
-  setText("active-incidents", snapshot.size);
+  setText("active-incidents", count);
 }
 
 // ---------- Resolved incidents in selected range ----------
-async function loadResolvedIncidents(dateRange) {
-    const q = query(
-        collection(db, "reports"),
-        where("status", "==", "Resolved"),
-    where("resolvedAt", ">=", Timestamp.fromDate(dateRange.start)),
-    where("resolvedAt", "<", Timestamp.fromDate(getEndExclusive(dateRange.end)))
-    );
+async function loadResolvedIncidents(dateRange, reports) {
+  const start = dateRange.start;
+  const endExclusive = getEndExclusive(dateRange.end);
 
-    const snapshot = await getDocs(q);
+  const count = reports.filter((report) => {
+    if ((report.status || "").toLowerCase() !== "resolved") return false;
+    const resolved = parseReportDate(report.resolvedAt);
+    return resolved && resolved >= start && resolved < endExclusive;
+  }).length;
 
-    setText("resolved-incidents", snapshot.size);
+  setText("resolved-incidents", count);
 }
 
 // ---------- Active Cameras (from camera_feeds) ----------
-async function loadActiveCameras() {
-  const allSnapshot = await getDocs(collection(db, "camera_feeds"));
-  const total = allSnapshot.size;
+async function loadActiveCameras(cameras) {
+  const total = cameras.length;
+  const onlineCount = cameras.filter(
+    (camera) => (camera.status || "").toUpperCase() === "ONLINE"
+  ).length;
 
-  const onlineQuery = query(
-    collection(db, "camera_feeds"),
-    where("status", "==", "ONLINE")
-  );
-  const onlineSnapshot = await getDocs(onlineQuery);
-
-  setText("active-cameras", `${onlineSnapshot.size}/${total}`);
+  setText("active-cameras", `${onlineCount}/${total}`);
 }
 
-async function loadReportVisualizations() {
-  const snapshot = await getDocs(collection(db, "reports"));
-  const reports = snapshot.docs.map((report) => report.data());
+async function loadReportVisualizations(reports) {
   const donut = document.getElementById("dashboard-severity-donut-svg");
   renderSeverityDistribution(donut, reports);
   renderDetectionTrend(reports);
 }
 
 // ---------- Run everything once the page loads ----------
-async function loadDashboard(dateRange = selectedDateRange) {
+async function loadDashboard(dateRange = selectedDateRange, forceRefresh = false) {
   try {
+    const [reports, cameras] = await Promise.all([
+      getDashboardReports(forceRefresh),
+      getDashboardCameras(forceRefresh),
+    ]);
+
     await Promise.all([
-      loadTotalDetections(dateRange),
-      loadActiveIncidents(),
-      loadResolvedIncidents(dateRange),
-      loadActiveCameras(),
-      loadReportVisualizations(),
+      loadTotalDetections(dateRange, reports),
+      loadActiveIncidents(reports),
+      loadResolvedIncidents(dateRange, reports),
+      loadActiveCameras(cameras),
+      loadReportVisualizations(reports),
     ]);
   } catch (err) {
     console.error("Failed to load dashboard data:", err);
