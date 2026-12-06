@@ -37,7 +37,7 @@ For local static preview (no deployment):
 python -m http.server 8000 --bind 127.0.0.1 --directory hosting-dist
 ```
 
-Visit `/lib/monitoring/Monitoring-Login.html` and
+Visit `/lib/Login.html` and
 `/lib/monitoring/Waste-Management.html`. There is no root `index.html`; use these
 explicit page paths. Local previews continue using the existing Firebase project.
 

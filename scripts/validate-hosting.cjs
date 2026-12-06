@@ -34,7 +34,7 @@ function walk(directory) {
     for (const expression of expressions) for (const match of text.matchAll(expression)) check(file, match[1]);
   }
 }
-for (const required of ['lib/monitoring/Monitoring-Login.html', 'lib/monitoring/Waste-Management.html']) {
+for (const required of ['lib/Login.html', 'lib/monitoring/Waste-Management.html']) {
   if (!fs.existsSync(path.join(root, required))) throw new Error(`Required page missing: ${required}`);
 }
 walk(root);
