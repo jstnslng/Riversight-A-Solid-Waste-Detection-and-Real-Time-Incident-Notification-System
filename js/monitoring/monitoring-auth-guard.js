@@ -2,7 +2,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { auth, db } from "../shared/firebase-config.js";
 
-const loginUrl = new URL("./Monitoring-Login.html", window.location.href);
+const loginUrl = new URL("/lib/Login.html", window.location.href);
 
 function clearMonitoringSession() {
   sessionStorage.removeItem("riversightMonitoringSession");

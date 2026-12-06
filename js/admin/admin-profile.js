@@ -75,7 +75,6 @@ if (profileToggle && profileMenu) {
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
-        window.location.href = './Admin-Login.html';
         return;
     }
 
@@ -83,19 +82,12 @@ onAuthStateChanged(auth, async (user) => {
         currentUserRef = doc(db, "users", user.uid);
         const userSnap = await getDoc(currentUserRef);
 
-        if (!userSnap.exists()) {
-            alert("No account profile found in Firestore.");
-            await signOut(auth);
-            window.location.href = './Admin-Login.html';
-            return;
-        }
-
         const data = userSnap.data();
 
         if (data.role !== "Administrator") {
             alert("Unauthorized access.");
             await signOut(auth);
-            window.location.href = './Admin-Login.html';
+            window.location.href = '/lib/Login.html';
             return;
         }
 

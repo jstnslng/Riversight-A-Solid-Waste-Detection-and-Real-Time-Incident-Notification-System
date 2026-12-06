@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       clearAuthSessions();
       sessionStorage.clear();
-      window.location.href = link.dataset.logoutTarget || '../../lib/Login.html';
+      window.location.href = link.dataset.logoutTarget || '/lib/Login.html';
     });
   });
 
@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- 2. Logged In Checking Handler ---
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
-        window.location.href = '../Login.html';
+        window.location.href = '/lib/Login.html';
         return;
     }
   });

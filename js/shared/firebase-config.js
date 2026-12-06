@@ -26,14 +26,14 @@ const rememberedSessions = {
         expirationKey: "riversightAdminSessionExpiresAt",
         accountKey: "riversightRememberedAdminAccount",
         accountExpirationKey: "riversightRememberedAdminAccountExpiresAt",
-        loginPage: "Admin-Login.html"
+        loginPage: "/lib/Login.html"
     },
     monitoring: {
         sessionKey: "riversightMonitoringSession",
         expirationKey: "riversightMonitoringSessionExpiresAt",
         accountKey: "riversightRememberedMonitoringAccount",
         accountExpirationKey: "riversightRememberedMonitoringAccountExpiresAt",
-        loginPage: "Monitoring-Login.html"
+        loginPage: "/lib/Login.html"
     }
 };
 

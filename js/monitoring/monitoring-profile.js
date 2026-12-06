@@ -38,7 +38,6 @@ function formatTimestamp(timestamp) {
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
-        window.location.href = './Monitoring-Login.html';
         return;
     }
 
@@ -46,19 +45,12 @@ onAuthStateChanged(auth, async (user) => {
         currentUserRef = doc(db, "users", user.uid);
         const userDoc = await getDoc(currentUserRef);
 
-        if (!userDoc.exists()) {
-            alert("No account profile found in Firestore.");
-            await signOut(auth);
-            window.location.href = './Monitoring-Login.html';
-            return;
-        }
-
         const data = userDoc.exists() ? userDoc.data() : {};
 
         if (data.role?.toLowerCase() !== "monitoring") {
             alert("Unauthorized access.");
             await signOut(auth);
-            window.location.href = './Monitoring-Login.html';
+            window.location.href = '/lib/Login.html';
             return;
         }
 
