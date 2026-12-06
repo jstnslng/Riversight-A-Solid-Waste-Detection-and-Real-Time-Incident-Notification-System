@@ -33,9 +33,18 @@ const statusFilter = document.getElementById('filter-status');
 const profileMenu = document.querySelector('[data-profile-menu]');
 const profileToggle = document.querySelector('[data-profile-toggle]');
 
+const exportModal = document.getElementById('export-options-modal');
+const exportForm = document.getElementById('export-options-form');
+const exportFormatBadge = document.getElementById('export-format-badge');
+const includeStatsInput = document.getElementById('include-summary-stats');
+const includeChartsInput = document.getElementById('include-charts');
+const includeTableInput = document.getElementById('include-table');
+const confirmExportBtn = document.getElementById('confirm-export-btn');
+
 let allReports = [];
 let allCameras = [];
 let currentlyDisplayedReports = [];
+let pendingExportFormat = 'pdf';
 
 function populateSelectOptions(selectElement, items, defaultLabel) {
     if (!selectElement) return;
@@ -176,7 +185,7 @@ function updateStats() {
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
     const totalReports = allReports.length;
-    
+
     const totalIncidents = allReports.filter(report => {
         if (!report.createdAt) return false;
         const createdAtDate = report.createdAt.toDate ? report.createdAt.toDate() : new Date(report.createdAt);
@@ -185,7 +194,7 @@ function updateStats() {
 
     const totalDetections = 0; // hardcoded for now, change once detections are implemented
     const activeCameras = allCameras.filter(camera => (camera.status || "offline").toLowerCase() === "online").length;
-    const criticalAlerts = allReports.filter(report => 
+    const criticalAlerts = allReports.filter(report =>
         (report.severity || "").toLowerCase() === "critical" || (report.severity || "").toLowerCase() === "severe" && (report.status || "").toLowerCase() === "ongoing").length;
     const resolvedIncidents = allReports.filter(report => (report.status || "").toLowerCase() === "resolved").length;
 
@@ -203,11 +212,11 @@ onAuthStateChanged(auth, (user) => {
     fetchCameraStats();
 });
 
-function displayReports(reports){
+function displayReports(reports) {
     currentlyDisplayedReports = reports;
     tableBody.innerHTML = '';
 
-    if (reports.length === 0){
+    if (reports.length === 0) {
         tableBody.innerHTML = `
             <tr>
                 <td>
@@ -240,23 +249,23 @@ function displayReports(reports){
     });
 
     document.querySelectorAll('.view-btn').forEach(button => {
-      button.addEventListener('click', async (event) => {
-        const reportId = event.target.getAttribute('data-id');
-        openReportModal(reportId);
-      });  
+        button.addEventListener('click', async (event) => {
+            const reportId = event.target.getAttribute('data-id');
+            openReportModal(reportId);
+        });
     });
 }
 
 function openReportModal(reportId) {
-  const report = allReports.find((r) => (r.reportId || r.id) === reportId);
-  if (!report) return;
+    const report = allReports.find((r) => (r.reportId || r.id) === reportId);
+    if (!report) return;
 
-  const modal = document.getElementById('report-modal');
-  const formattedDate = formatTimestamp(report.createdAt);
-  const severityClass = (report.severity || 'low').toLowerCase();
-  const statusClass = (report.status || 'open').toLowerCase();
+    const modal = document.getElementById('report-modal');
+    const formattedDate = formatTimestamp(report.createdAt);
+    const severityClass = (report.severity || 'low').toLowerCase();
+    const statusClass = (report.status || 'open').toLowerCase();
 
-  modal.innerHTML = `
+    modal.innerHTML = `
     <div class="modal-content">
       <div class="modal-header">
         <h3>Report Details</h3>
@@ -277,39 +286,39 @@ function openReportModal(reportId) {
     </div>
   `;
 
-  modal.style.display = 'flex';
+    modal.style.display = 'flex';
 }
 
 function closeReportModal() {
-  const modal = document.getElementById('report-modal');
-  if (modal) {
-    modal.style.display = 'none';
-    modal.innerHTML = '';
-  }
+    const modal = document.getElementById('report-modal');
+    if (modal) {
+        modal.style.display = 'none';
+        modal.innerHTML = '';
+    }
 }
 
 document.addEventListener('click', (event) => {
-  if (event.target.closest('[data-action="close-modal"]')) {
-    closeReportModal();
-  }
+    if (event.target.closest('[data-action="close-modal"]')) {
+        closeReportModal();
+    }
 });
 
 document.addEventListener('click', (event) => {
-  const modal = document.getElementById('report-modal');
-  if (event.target === modal) {
-    closeReportModal();
-  }
+    const modal = document.getElementById('report-modal');
+    if (event.target === modal) {
+        closeReportModal();
+    }
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    closeReportModal();
-  }
+    if (event.key === 'Escape') {
+        closeReportModal();
+    }
 });
 
 function formatTimestamp(timestamp) {
     if (!timestamp) return 'N/A';
-    
+
     let date;
     if (typeof timestamp.toDate === 'function') {
         date = timestamp.toDate();
@@ -382,7 +391,7 @@ function renderMonthlyReports(reports) {
     const maxCount = Math.max(...monthCounts, 1);
 
     for (let i = 0; i < 12; i++) {
-        if (monthCounts[i] === 0 && i > 7) continue; 
+        if (monthCounts[i] === 0 && i > 7) continue;
 
         const pct = Math.round((monthCounts[i] / maxCount) * 100);
         const row = document.createElement('div');
@@ -431,12 +440,327 @@ function renderCameraActivity(reports, cameras) {
     });
 }
 
+function openExportModal(format) {
+    if (!exportModal) return;
+    pendingExportFormat = format;
+    const labels = {
+        pdf: 'PDF Document',
+        excel: 'Excel (.xlsx)',
+        csv: 'CSV (.csv)',
+        print: 'Print View'
+    };
+    if (exportFormatBadge) exportFormatBadge.textContent = labels[format] || format.toUpperCase();
+    if (confirmExportBtn) confirmExportBtn.textContent = format === 'print' ? 'Open Print Preview' : 'Download Export';
+
+    const isCsv = format === 'csv';
+    if (includeChartsInput) {
+        includeChartsInput.disabled = isCsv;
+        if (isCsv) includeChartsInput.checked = false;
+    }
+    if (includeStatsInput) {
+        includeStatsInput.disabled = isCsv;
+        if (isCsv) includeStatsInput.checked = false;
+    }
+    if (includeTableInput) {
+        includeTableInput.checked = true;
+    }
+
+    exportModal.style.display = 'flex';
+}
+
+function closeExportModal() {
+    if (exportModal) exportModal.style.display = 'none';
+}
+
+document.getElementById('close-export-modal')?.addEventListener('click', closeExportModal);
+document.getElementById('cancel-export-modal')?.addEventListener('click', closeExportModal);
+exportModal?.addEventListener('click', (event) => {
+    if (event.target === exportModal) closeExportModal();
+});
+
+function getSummaryStatsRows() {
+    return [
+        ['Total Reports', totalReportsOutput?.textContent || '0'],
+        ['Total Incidents (30d)', totalIncidentsOutput?.textContent || '0'],
+        ['Total Detections', totalDetectionsOutput?.textContent || '0'],
+        ['Active Cameras', activeCamerasOutput?.textContent || '0'],
+        ['Critical Alerts', criticalAlertsOutput?.textContent || '0'],
+        ['Resolved Incidents', resolvedIncidentsOutput?.textContent || '0']
+    ];
+}
+
 function parseReportDate(ts) {
     if (!ts) return null;
     if (typeof ts.toDate === 'function') return ts.toDate();
     if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000);
     const d = new Date(ts);
     return isNaN(d.getTime()) ? null : d;
+}
+
+function getChartsExportCanvas() {
+    const reports = currentlyDisplayedReports || [];
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 680;
+    const ctx = canvas.getContext('2d');
+
+    // Background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const cardWidth = 560;
+    const cardHeight = 300;
+    const positions = [
+        { x: 24, y: 24 },
+        { x: 616, y: 24 },
+        { x: 24, y: 356 },
+        { x: 616, y: 356 }
+    ];
+
+    // Card frames
+    positions.forEach(({ x, y }) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#e4e4e4';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, cardWidth, cardHeight, 12);
+        ctx.fill();
+        ctx.stroke();
+    });
+
+    // --- 1. Detection Trend (Last 24h in 6 bins) ---
+    {
+        const { x: px, y: py } = positions[0];
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Detection Trend', px + 20, py + 30);
+        ctx.fillStyle = '#6b6b6b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('24-hour detection volume', px + 20, py + 48);
+
+        const bins = [0, 0, 0, 0, 0, 0];
+        const now = new Date();
+        reports.forEach(r => {
+            const d = parseReportDate(r.createdAt || r.timestamp);
+            if (d && (now - d) <= 24 * 60 * 60 * 1000) {
+                const idx = Math.min(5, Math.floor(d.getHours() / 4));
+                bins[idx]++;
+            }
+        });
+
+        const maxVal = Math.max(...bins, 10);
+        const plotLeft = px + 56;
+        const plotRight = px + cardWidth - 28;
+        const plotTop = py + 76;
+        const plotBottom = py + cardHeight - 40;
+        const plotH = plotBottom - plotTop;
+        const stepX = (plotRight - plotLeft) / (bins.length - 1);
+
+        ctx.strokeStyle = '#e2e2e2';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, plotTop);
+        ctx.lineTo(plotLeft, plotBottom);
+        ctx.lineTo(plotRight, plotBottom);
+        ctx.stroke();
+
+        ctx.fillStyle = '#6b6b6b';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(String(maxVal), px + 20, plotTop + 4);
+        ctx.fillText(String(Math.round(maxVal / 2)), px + 20, plotTop + plotH / 2 + 4);
+        ctx.fillText('0', px + 20, plotBottom + 4);
+
+        const coords = bins.map((val, i) => ({
+            x: plotLeft + i * stepX,
+            y: plotBottom - (val / maxVal) * plotH,
+            val
+        }));
+
+        ctx.beginPath();
+        ctx.moveTo(coords[0].x, plotBottom);
+        coords.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        ctx.lineTo(coords[coords.length - 1].x, plotBottom);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(17, 17, 17, 0.08)';
+        ctx.fill();
+
+        ctx.beginPath();
+        coords.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const labels = ['00-04h', '04-08h', '08-12h', '12-16h', '16-20h', '20-24h'];
+        coords.forEach((pt, i) => {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#111111';
+            ctx.fill();
+            ctx.fillStyle = '#6b6b6b';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(labels[i], pt.x, plotBottom + 16);
+        });
+        ctx.textAlign = 'left';
+    }
+
+    // --- 2. Monthly Reports ---
+    {
+        const { x: px, y: py } = positions[1];
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Monthly Reports', px + 20, py + 30);
+        ctx.fillStyle = '#6b6b6b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Trend across current year', px + 20, py + 48);
+
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const counts = new Array(12).fill(0);
+        reports.forEach(r => {
+            const d = parseReportDate(r.createdAt || r.timestamp);
+            if (d) counts[d.getMonth()]++;
+        });
+        const maxCount = Math.max(...counts, 1);
+
+        let rowY = py + 72;
+        const barW = cardWidth - 130;
+        months.forEach((m, i) => {
+            if (rowY > py + cardHeight - 24) return;
+            ctx.fillStyle = '#111111';
+            ctx.font = '11px sans-serif';
+            ctx.fillText(m, px + 20, rowY + 8);
+
+            ctx.fillStyle = '#efefef';
+            ctx.beginPath();
+            ctx.roundRect(px + 62, rowY, barW, 10, 5);
+            ctx.fill();
+
+            const fillW = Math.max(2, Math.round((counts[i] / maxCount) * barW));
+            ctx.fillStyle = '#111111';
+            ctx.beginPath();
+            ctx.roundRect(px + 62, rowY, fillW, 10, 5);
+            ctx.fill();
+
+            ctx.fillStyle = '#6b6b6b';
+            ctx.fillText(String(counts[i]), px + 70 + barW, rowY + 9);
+            rowY += 18;
+        });
+    }
+
+    // --- 3. Severity Distribution ---
+    {
+        const { x: px, y: py } = positions[2];
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Severity Distribution', px + 20, py + 30);
+        ctx.fillStyle = '#6b6b6b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Incident severity snapshot', px + 20, py + 48);
+
+        let severeCount = 0;
+        let mediumCount = 0;
+        let lowCount = 0;
+
+        reports.forEach(r => {
+            const sev = (r.severity || '').toLowerCase();
+            if (sev === 'critical' || sev === 'severe' || sev === 'high') {
+                severeCount++;
+            } else if (sev === 'medium') {
+                mediumCount++;
+            } else {
+                lowCount++;
+            }
+        });
+
+        const total = severeCount + mediumCount + lowCount || 1;
+        const segments = [
+            { label: `Severe/Critical (${severeCount})`, value: severeCount, color: '#d33c3c' },
+            { label: `Medium (${mediumCount})`, value: mediumCount, color: '#e0a020' },
+            { label: `Normal/Low (${lowCount})`, value: lowCount, color: '#7a7a7a' }
+        ];
+
+        const cx = px + 150;
+        const cy = py + 165;
+        const radius = 64;
+        let startAngle = -Math.PI / 2;
+
+        segments.forEach(seg => {
+            const slice = (seg.value / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, startAngle, startAngle + slice);
+            ctx.closePath();
+            ctx.fillStyle = seg.color;
+            ctx.fill();
+            startAngle += slice;
+        });
+
+        // Donut cutout
+        ctx.beginPath();
+        ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        // Legend on right side of donut
+        let legY = py + 125;
+        segments.forEach(seg => {
+            ctx.fillStyle = seg.color;
+            ctx.beginPath();
+            ctx.arc(px + 265, legY + 4, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#111111';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(seg.label, px + 280, legY + 8);
+            legY += 28;
+        });
+    }
+
+    // --- 4. Camera Activity ---
+    {
+        const { x: px, y: py } = positions[3];
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Camera Activity', px + 20, py + 30);
+        ctx.fillStyle = '#6b6b6b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Reports generated by camera source', px + 20, py + 48);
+
+        const camCounts = {};
+        reports.forEach(r => {
+            if (r.camId) camCounts[r.camId] = (camCounts[r.camId] || 0) + 1;
+        });
+
+        const totalReports = reports.length || 1;
+        const activeCams = (allCameras || []).map(c => c.camId || c.id).filter(Boolean);
+        const list = (activeCams.length ? activeCams : Object.keys(camCounts)).slice(0, 8);
+
+        let camY = py + 76;
+        const barW = cardWidth - 155;
+        list.forEach(camId => {
+            const pct = Math.round(((camCounts[camId] || 0) / totalReports) * 100);
+            ctx.fillStyle = '#111111';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(camId, px + 20, camY + 9);
+
+            ctx.fillStyle = '#efefef';
+            ctx.beginPath();
+            ctx.roundRect(px + 100, camY, barW, 10, 5);
+            ctx.fill();
+
+            const fillW = Math.max(2, Math.round((pct / 100) * barW));
+            ctx.fillStyle = '#111111';
+            ctx.beginPath();
+            ctx.roundRect(px + 100, camY, fillW, 10, 5);
+            ctx.fill();
+
+            ctx.fillStyle = '#6b6b6b';
+            ctx.fillText(`${pct}%`, px + 108 + barW, camY + 9);
+            camY += 26;
+        });
+    }
+
+    return canvas;
 }
 
 function prepareExportData() {
@@ -456,7 +780,7 @@ function exportToCSV() {
     if (data.length === 0) return alert("No data available to export.");
 
     const headers = Object.keys(data[0]).join(",");
-    const rows = data.map(row => 
+    const rows = data.map(row =>
         Object.values(row).map(val => `"${String(val).replace(/"/g, '""')}"`).join(",")
     );
 
@@ -470,59 +794,253 @@ function exportToCSV() {
     document.body.removeChild(link);
 }
 
-function exportToExcel() {
-    const data = prepareExportData();
-    if (data.length === 0) return alert("No data available to export.");
-
-    const worksheet = XLSX.utils.json_to_sheet(data);
+async function exportToExcel(options) {
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Reports");
+    let addedSheet = false;
+
+    if (options.includeStats) {
+        const statsObjects = getSummaryStatsRows().map(([Metric, Value]) => ({
+            Metric: String(Metric ?? ""),
+            Value: String(Value ?? "")
+        }));
+        const statsSheet = XLSX.utils.json_to_sheet(statsObjects);
+        XLSX.utils.book_append_sheet(workbook, statsSheet, "Summary");
+        addedSheet = true;
+    }
+
+    if (options.includeTable) {
+        const rawRows = prepareExportData();
+        const cleanRows = (rawRows.length ? rawRows : [{ Info: "No reports match current filters" }]).map(r => ({
+            "Report ID": String(r["Report ID"] ?? "N/A"),
+            "Type": String(r["Type"] ?? "N/A"),
+            "Camera ID": String(r["Camera ID"] ?? "N/A"),
+            "Location": String(r["Location"] ?? "N/A"),
+            "Severity": String(r["Severity"] ?? "N/A"),
+            "Timestamp": String(r["Timestamp"] ?? "N/A"),
+            "Status": String(r["Status"] ?? "N/A")
+        }));
+        const reportSheet = XLSX.utils.json_to_sheet(cleanRows);
+        XLSX.utils.book_append_sheet(workbook, reportSheet, "Reports");
+        addedSheet = true;
+    }
+
+    if (options.includeCharts) {
+        const sourceReports = currentlyDisplayedReports || [];
+
+        // 1. Monthly Trend
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const monthCounts = new Array(12).fill(0);
+        sourceReports.forEach(r => {
+            const d = parseReportDate(r.createdAt || r.timestamp);
+            if (d) monthCounts[d.getMonth()]++;
+        });
+        const monthlyRows = months.map((Month, i) => ({
+            Month,
+            Reports: Number(monthCounts[i] || 0)
+        }));
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(monthlyRows), "Monthly Trend");
+
+        // 2. 24-Hour Detection Trend
+        const bins = [0, 0, 0, 0, 0, 0];
+        const binLabels = ["00-04h", "04-08h", "08-12h", "12-16h", "16-20h", "20-24h"];
+        const now = new Date();
+        sourceReports.forEach(r => {
+            const d = parseReportDate(r.createdAt || r.timestamp);
+            if (d && (now - d) <= 24 * 60 * 60 * 1000) {
+                const idx = Math.min(5, Math.floor(d.getHours() / 4));
+                bins[idx]++;
+            }
+        });
+        const trendRows = binLabels.map((Window, i) => ({
+            Window,
+            Detections: Number(bins[i] || 0)
+        }));
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(trendRows), "Detection Trend");
+
+        // 3. Severity Distribution
+        let severeCount = 0;
+        let mediumCount = 0;
+        let lowCount = 0;
+        sourceReports.forEach(r => {
+            const sev = (r.severity || '').toLowerCase();
+            if (sev === 'critical' || sev === 'severe' || sev === 'high') {
+                severeCount++;
+            } else if (sev === 'medium') {
+                mediumCount++;
+            } else {
+                lowCount++;
+            }
+        });
+        const severityRows = [
+            { Severity: "Critical / Severe / High", Count: severeCount },
+            { Severity: "Medium", Count: mediumCount },
+            { Severity: "Normal / Low", Count: lowCount }
+        ];
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(severityRows), "Severity Distribution");
+
+        // 4. Camera Activity
+        const camCounts = {};
+        sourceReports.forEach(r => {
+            if (r.camId) camCounts[r.camId] = (camCounts[r.camId] || 0) + 1;
+        });
+        const total = sourceReports.length || 1;
+        const activeCams = (allCameras || []).map(c => c.camId || c.id).filter(Boolean);
+        const camList = activeCams.length ? activeCams : Object.keys(camCounts);
+        const cameraRows = camList.map(camId => {
+            const count = camCounts[camId] || 0;
+            return {
+                "Camera ID": camId,
+                Reports: count,
+                "Share (%)": Math.round((count / total) * 100)
+            };
+        });
+        if (cameraRows.length) {
+            XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(cameraRows), "Camera Activity");
+        }
+
+        addedSheet = true;
+    }
+
+    if (!addedSheet) {
+        return alert("Select at least one section to export.");
+    }
 
     XLSX.writeFile(workbook, `reports_export_${Date.now()}.xlsx`);
 }
 
-function exportToPDF() {
-    const data = prepareExportData();
-    if (data.length === 0) return alert("No data available to export.");
+async function exportToPDF(options) {
+    const rowsData = prepareExportData();
+    if (options.includeTable && rowsData.length === 0 && !options.includeCharts && !options.includeStats) {
+        return alert("No data available to export.");
+    }
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('landscape');
+    const pdf = new jsPDF('landscape');
+    let cursorY = 16;
 
-    doc.setFontSize(16);
-    doc.text("RiverSight Incident & Detection Reports", 14, 15);
+    pdf.setFontSize(16);
+    pdf.text("RiverSight Incident & Detection Reports", 14, cursorY);
+    cursorY += 8;
 
-    const headers = [["Report ID", "Type", "Camera ID", "Location", "Severity", "Timestamp", "Status"]];
-    const rows = data.map(r => [
-        r["Report ID"],
-        r["Type"],
-        r["Camera ID"],
-        r["Location"],
-        r["Severity"],
-        r["Timestamp"],
-        r["Status"]
-    ]);
+    if (options.includeStats) {
+        pdf.setFontSize(11);
+        pdf.text("Summary Metrics", 14, cursorY);
+        pdf.autoTable({
+            head: [["Metric", "Value"]],
+            body: getSummaryStatsRows(),
+            startY: cursorY + 3,
+            theme: 'grid',
+            headStyles: { fillColor: [17, 17, 17] }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 10;
+    }
 
-    doc.autoTable({
-        head: headers,
-        body: rows,
-        startY: 22,
-        theme: 'striped',
-        headStyles: { fillColor: [17, 17, 17] }
-    });
+    if (options.includeCharts) {
+        const chartCanvas = getChartsExportCanvas();
+        const chartImgData = chartCanvas ? chartCanvas.toDataURL('image/png') : null;
+        if (chartImgData) {
+            if (cursorY > 110) {
+                pdf.addPage();
+                cursorY = 16;
+            }
+            pdf.setFontSize(11);
+            pdf.text("Charts & Analytics", 14, cursorY);
+            pdf.addImage(chartImgData, 'PNG', 14, cursorY + 3, 268, 150);
+            cursorY += 158;
+        }
+    }
 
-    doc.save(`reports_export_${Date.now()}.pdf`);
+    if (options.includeTable) {
+        if (cursorY > 150) {
+            pdf.addPage();
+            cursorY = 16;
+        }
+        pdf.setFontSize(11);
+        pdf.text("Incident & Detection Records", 14, cursorY);
+
+        const headers = [["Report ID", "Type", "Camera ID", "Location", "Severity", "Timestamp", "Status"]];
+        const bodyRows = rowsData.map(r => [
+            r["Report ID"],
+            r["Type"],
+            r["Camera ID"],
+            r["Location"],
+            r["Severity"],
+            r["Timestamp"],
+            r["Status"]
+        ]);
+
+        pdf.autoTable({
+            head: headers,
+            body: bodyRows,
+            startY: cursorY + 3,
+            theme: 'striped',
+            headStyles: { fillColor: [17, 17, 17] }
+        });
+    }
+
+    pdf.save(`reports_export_${Date.now()}.pdf`);
 }
 
-function printTable() {
+async function printReportWithOptions(options) {
+    document.body.classList.toggle('print-hide-stats', !options.includeStats);
+    document.body.classList.toggle('print-hide-charts', !options.includeCharts);
+    document.body.classList.toggle('print-hide-table', !options.includeTable);
+
+    let snapshotContainer = document.getElementById('print-charts-snapshot');
+    if (options.includeCharts) {
+        const chartCanvas = getChartsExportCanvas();
+        const chartImgData = chartCanvas ? chartCanvas.toDataURL('image/png') : null;
+        if (chartImgData) {
+            if (!snapshotContainer) {
+                snapshotContainer = document.createElement('div');
+                snapshotContainer.id = 'print-charts-snapshot';
+                snapshotContainer.className = 'print-charts-snapshot';
+                document.querySelector('.main')?.prepend(snapshotContainer);
+            }
+            snapshotContainer.innerHTML = `<img src="${chartImgData}" alt="Report charts snapshot">`;
+        }
+    }
+
+    const cleanup = () => {
+        document.body.classList.remove('print-hide-stats', 'print-hide-charts', 'print-hide-table');
+        snapshotContainer?.remove();
+        window.removeEventListener('afterprint', cleanup);
+    };
+
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
+    setTimeout(cleanup, 1500);
 }
-
-
 
 const closeProfileMenu = () => {
     profileMenu.classList.remove('open');
     profileToggle.setAttribute('aria-expanded', 'false');
 };
+
+exportForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const options = {
+        includeStats: Boolean(includeStatsInput?.checked),
+        includeCharts: Boolean(includeChartsInput?.checked),
+        includeTable: Boolean(includeTableInput?.checked)
+    };
+
+    if (!options.includeStats && !options.includeCharts && !options.includeTable) {
+        return alert("Please select at least one section to include.");
+    }
+
+    closeExportModal();
+
+    if (pendingExportFormat === 'pdf') {
+        await exportToPDF(options);
+    } else if (pendingExportFormat === 'excel') {
+        await exportToExcel(options);
+    } else if (pendingExportFormat === 'csv') {
+        exportToCSV();
+    } else if (pendingExportFormat === 'print') {
+        await printReportWithOptions(options);
+    }
+});
 
 profileToggle.addEventListener('click', () => {
     const isOpen = profileMenu.classList.toggle('open');
@@ -531,13 +1049,13 @@ profileToggle.addEventListener('click', () => {
 
 document.addEventListener('click', (event) => {
     if (!profileMenu.contains(event.target)) {
-    closeProfileMenu();
+        closeProfileMenu();
     }
 });
 
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-    closeProfileMenu();
+        closeProfileMenu();
     }
 });
 
@@ -547,7 +1065,7 @@ resetFiltersBtn.addEventListener('click', () => {
     displayReports(allReports);
 });
 
-document.getElementById('pdf-export-btn')?.addEventListener('click', exportToPDF);
-document.getElementById('excel-export-btn')?.addEventListener('click', exportToExcel);
-document.getElementById('csv-export-btn')?.addEventListener('click', exportToCSV);
-document.getElementById('print-btn')?.addEventListener('click', printTable);
+document.getElementById('pdf-export-btn')?.addEventListener('click', () => openExportModal('pdf'));
+document.getElementById('excel-export-btn')?.addEventListener('click', () => openExportModal('excel'));
+document.getElementById('csv-export-btn')?.addEventListener('click', () => openExportModal('csv'));
+document.getElementById('print-btn')?.addEventListener('click', () => openExportModal('print'));

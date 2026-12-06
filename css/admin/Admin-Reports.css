@@ -335,19 +335,83 @@ body {
   gap: 10px;
 }
 
+.export-mode-label {
+  border-bottom: 1px solid #f2f2f2;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.print-charts-snapshot {
+  display: none;
+  margin-bottom: 18px;
+}
+
+.print-charts-snapshot img {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  body {
+    background: #fff;
   }
-  .report-table, .report-table * {
-    visibility: visible;
+
+  .topbar,
+  .sidebar,
+  .header-row,
+  .filters-card,
+  .page-title-actions,
+  #export-options-modal,
+  #report-modal {
+    display: none !important;
   }
-  .report-table {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+
+  .main {
+    padding: 0;
   }
+
+  body.print-hide-stats .stats-grid {
+    display: none !important;
+  }
+
+  body.print-hide-charts .charts-grid,
+  body.print-hide-charts .print-charts-snapshot {
+    display: none !important;
+  }
+
+  body:not(.print-hide-charts) .charts-grid {
+    display: none !important;
+  }
+
+  body:not(.print-hide-charts) .print-charts-snapshot {
+    display: block !important;
+  }
+
+  body.print-hide-table .table-card {
+    display: none !important;
+  }
+
   .report-table th:last-child,
   .report-table td:last-child {
     display: none;
