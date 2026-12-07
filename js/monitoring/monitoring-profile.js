@@ -9,6 +9,10 @@ const roleOutput = document.getElementById('roleOutput');
 const stationOutput = document.getElementById('stationOutput');
 const lastLoginOutput = document.getElementById('lastLoginOutput');
 const userIdOutput = document.getElementById('userIdOutput');
+const profileDisplayName = document.getElementById('profileDisplayName');
+const profileRole = document.getElementById('profileRole');
+const profileStation = document.getElementById('profileStation');
+const profileLastLogin = document.getElementById('profileLastLogin');
 
 const editButton = document.querySelector('[data-edit-profile]');
 const saveButton = document.querySelector('[data-save-profile]');
@@ -56,10 +60,17 @@ onAuthStateChanged(auth, async (user) => {
         emailInput.value = data.email_address || data.email || user.email || '';
         phoneInput.value = data.phone_no || data.phoneNumber || user.phoneNumber || '';
 
+        const assignedStation = `${data.city || 'N/A'}, Brgy. ${data.barangay || 'N/A'}`;
+        const lastLogin = formatTimestamp(data.last_login || user.metadata?.lastSignInTime);
+
         if (roleOutput) roleOutput.textContent = currentUserRole;
-        if (stationOutput) stationOutput.textContent = `${data.city || 'N/A'}, Brgy. ${data.barangay || 'N/A'}`;
-        if (lastLoginOutput) lastLoginOutput.textContent = formatTimestamp(data.last_login || user.metadata?.lastSignInTime);
+        if (stationOutput) stationOutput.textContent = assignedStation;
+        if (lastLoginOutput) lastLoginOutput.textContent = lastLogin;
         if (userIdOutput) userIdOutput.textContent = user.uid || 'N/A';
+        if (profileDisplayName) profileDisplayName.textContent = displayNameInput.value || 'Monitoring Personnel';
+        if (profileRole) profileRole.textContent = currentUserRole;
+        if (profileStation) profileStation.textContent = `Assigned monitoring station: ${assignedStation}`;
+        if (profileLastLogin) profileLastLogin.textContent = `Last login: ${lastLogin}`;
 
         originalValues = [displayNameInput.value, emailInput.value, phoneInput.value];
 
