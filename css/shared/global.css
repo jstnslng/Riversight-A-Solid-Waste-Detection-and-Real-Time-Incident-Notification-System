@@ -505,6 +505,42 @@ body.js-ready {
   position: relative;
 }
 
+body.auth-pending .user-name,
+body.auth-pending .user-role,
+body.profile-pending .user-name,
+body.profile-pending .user-role {
+  color: transparent;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--border) 25%, var(--surface) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: profile-identity-loading 1.4s ease-in-out infinite;
+}
+
+body.auth-pending .user-name,
+body.profile-pending .user-name {
+  width: 104px;
+}
+
+body.auth-pending .user-role,
+body.profile-pending .user-role {
+  width: 70px;
+}
+
+@keyframes profile-identity-loading {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.auth-pending .user-name,
+  body.auth-pending .user-role,
+  body.profile-pending .user-name,
+  body.profile-pending .user-role {
+    animation: none;
+  }
+}
+
 .user-chip-button {
   border: none;
   background: none;

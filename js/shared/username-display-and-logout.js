@@ -7,15 +7,24 @@ const logoutLink = document.querySelector('[data-logout-link]');
 const username = document.querySelector('.user-name');
 const role = document.querySelector('.user-role');
 
-onAuthStateChanged(auth, (user) => {
-    if (user) {
-        const userDocRef = doc(db, "users", user.uid);
-        getDoc(userDocRef).then((docSnap) => {
-            if (docSnap.exists()) {
-                const userData = docSnap.data();
-                if (username) username.textContent = userData.username || user.email;
-                if (role) role.textContent = userData.role || 'User';
-            }
-        });
+onAuthStateChanged(auth, async (user) => {
+    if (!user) return;
+
+    try {
+        const docSnap = await getDoc(doc(db, "users", user.uid));
+        if (docSnap.exists()) {
+            const userData = docSnap.data();
+            if (username) username.textContent = userData.username || user.email;
+            if (role) role.textContent = userData.role || 'User';
+        } else {
+            if (username) username.textContent = user.displayName || user.email || 'User';
+            if (role) role.textContent = 'User';
+        }
+    } catch (error) {
+        console.error("Failed to load signed-in user profile:", error);
+        if (username) username.textContent = user.displayName || user.email || 'User';
+        if (role) role.textContent = 'User';
+    } finally {
+        document.body.classList.remove("profile-pending");
     }
 });

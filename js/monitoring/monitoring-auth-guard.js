@@ -34,6 +34,11 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
 
+    const username = document.querySelector(".user-name");
+    const role = document.querySelector(".user-role");
+    if (username) username.textContent = userData.username || user.email;
+    if (role) role.textContent = userData.role || "User";
+
     document.body.classList.remove("auth-pending");
   } catch (error) {
     console.error("Monitoring session validation failed:", error);
