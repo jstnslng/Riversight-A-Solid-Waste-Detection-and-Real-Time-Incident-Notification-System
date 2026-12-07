@@ -18,6 +18,18 @@ const CHART = { bottom: 180, plotHeight: 150, xStart: 42, xStep: 120, barWidth: 
 const STATUS_CLASS = { Detected: "evaluated", Dismissed: "resolved" };
 
 const state = { reports: [], incidents: [], detections: [], cleanupRequests: [] };
+const pendingReportSources = new Set(["reports", "incidents", "detections"]);
+const failedReportSources = new Set();
+
+function finishReportLoading() {
+  ["reportStats", "reportCharts", "reportArchive"].forEach((id) => {
+    document.getElementById(id)?.setAttribute("aria-busy", "false");
+  });
+  ["trendChartLoading", "severityChartLoading"].forEach((id) => {
+    const loading = document.getElementById(id);
+    if (loading) loading.hidden = true;
+  });
+}
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) =>
@@ -155,9 +167,13 @@ function renderCleanupMetrics() {
 function listenCleanupRequests() {
   onSnapshot(collection(db, "cleanup_requests"), (snapshot) => {
     state.cleanupRequests = snapshot.docs.map((requestDoc) => requestDoc.data());
+    document.getElementById("averageResponseTime")?.setAttribute("aria-busy", "false");
+    document.getElementById("cleanupSuccessRate")?.setAttribute("aria-busy", "false");
     renderCleanupMetrics();
   }, (error) => {
     console.error("Could not load cleanup request metrics:", error);
+    document.getElementById("averageResponseTime")?.setAttribute("aria-busy", "false");
+    document.getElementById("cleanupSuccessRate")?.setAttribute("aria-busy", "false");
     const responseTimeLabel = document.getElementById("averageResponseTime");
     const responseTimeNote = document.getElementById("responseTimeNote");
     const successRateLabel = document.getElementById("cleanupSuccessRate");
@@ -283,6 +299,7 @@ function renderTable(rows) {
 }
 
 function renderAll() {
+  if (pendingReportSources.size) return;
   const rows = buildRows();
   renderSummary(rows);
   renderTrends(rows);
@@ -326,12 +343,25 @@ function initControls() {
 function listen(collectionName, key, source) {
   onSnapshot(collection(db, collectionName), (snapshot) => {
     state[key] = snapshot.docs.map((docSnap) => toRow(docSnap, source));
-    renderAll();
+    const isInitialSnapshot = pendingReportSources.has(collectionName);
+    pendingReportSources.delete(collectionName);
+    if (pendingReportSources.size === 0) {
+      finishReportLoading();
+      renderAll();
+    } else if (!isInitialSnapshot) {
+      renderAll();
+    }
   }, (error) => {
     console.error(`Error streaming ${collectionName}:`, error);
-    const tableBody = document.getElementById("incidentTableBody");
-    if (tableBody && !tableBody.children.length) {
-      tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 1.5rem;">Failed to stream records.</td></tr>`;
+    failedReportSources.add(collectionName);
+    pendingReportSources.delete(collectionName);
+    if (pendingReportSources.size === 0) {
+      finishReportLoading();
+      renderAll();
+      const tableBody = document.getElementById("incidentTableBody");
+      if (tableBody && !buildRows().length && failedReportSources.size) {
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 1.5rem;">Failed to stream records.</td></tr>`;
+      }
     }
   });
 }

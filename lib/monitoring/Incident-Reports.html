@@ -120,7 +120,7 @@
         </div>
       </div>
 
-      <section class="stats-grid">
+      <section class="stats-grid" id="reportStats" aria-busy="true">
         <div class="stat-card">
           <div class="stat-top">
             <span class="stat-label">Total Detections</span>
@@ -128,7 +128,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4.5-7.5 11-7.5S23 12 23 12s-4.5 7.5-11 7.5S1 12 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
           </div>
-          <div class="stat-value" id="totalDetectionsCount">0</div>
+          <div class="stat-value" id="totalDetectionsCount"><span class="loading-skeleton" aria-label="Loading"></span></div>
           <div class="stat-note">Dynamic sync from reports data</div>
         </div>
 
@@ -139,7 +139,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 1 21h22L12 3Z"/><path d="M12 9.5v5M12 17.5h.01"/></svg>
             </span>
           </div>
-          <div class="stat-value" id="activeIncidentsCount">0 <span class="stat-sub good">Clear</span></div>
+          <div class="stat-value" id="activeIncidentsCount"><span class="loading-skeleton" aria-label="Loading"></span></div>
           <div class="stat-note">Requiring immediate response</div>
         </div>
 
@@ -150,7 +150,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>
             </span>
           </div>
-          <div class="stat-value" id="averageResponseTime">—</div>
+          <div class="stat-value" id="averageResponseTime" aria-busy="true"><span class="loading-skeleton" aria-label="Loading"></span></div>
           <div class="stat-note" id="responseTimeNote">Request created to in-app acknowledgment · last 30 days</div>
         </div>
 
@@ -161,13 +161,13 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 7.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M15 10l6-3.2v10.4L15 14"/></svg>
             </span>
           </div>
-          <div class="stat-value" id="cleanupSuccessRate">—</div>
+          <div class="stat-value" id="cleanupSuccessRate" aria-busy="true"><span class="loading-skeleton" aria-label="Loading"></span></div>
           <div class="progress-track"><div class="progress-fill" id="cleanupProgressBar" style="width:0%"></div></div>
           <div class="stat-note" id="cleanupSuccessNote">Verified outcomes · last 30 days</div>
         </div>
       </section>
 
-      <section class="content-grid">
+      <section class="content-grid" id="reportCharts" aria-busy="true">
         <div class="card">
           <div class="card-head">
             <div>
@@ -180,6 +180,9 @@
             </div>
           </div>
 
+          <div class="chart-loading" id="trendChartLoading" role="status">
+            <span class="loading-spinner" aria-hidden="true"></span> Loading trends…
+          </div>
           <svg class="trend-chart" viewBox="0 0 560 220" preserveAspectRatio="none">
             <line x1="34" y1="10" x2="34" y2="180" stroke="#e2e2e2" stroke-width="1"/>
             <line x1="34" y1="180" x2="540" y2="180" stroke="#e2e2e2" stroke-width="1"/>
@@ -212,6 +215,9 @@
             </div>
           </div>
 
+          <div class="chart-loading" id="severityChartLoading" role="status">
+            <span class="loading-spinner" aria-hidden="true"></span> Loading severity…
+          </div>
           <div class="donut-wrap">
             <svg viewBox="0 0 42 42" class="donut">
               <circle cx="21" cy="21" r="15.9" fill="transparent" stroke="#c7c7c7" stroke-width="6.5"></circle>
@@ -229,7 +235,7 @@
         </div>
       </section>
 
-      <section class="card table-card">
+      <section class="card table-card" id="reportArchive" aria-busy="true">
         <div class="card-head">
           <div>
             <h3>Incident &amp; Detection Archive</h3>
@@ -264,7 +270,9 @@
                 <th></th>
               </tr>
             </thead>
-            <tbody id="incidentTableBody"></tbody>
+            <tbody id="incidentTableBody">
+              <tr class="loading-row"><td colspan="6"><span class="loading-spinner" aria-hidden="true"></span> Loading incident records…</td></tr>
+            </tbody>
           </table>
         </div>
 
