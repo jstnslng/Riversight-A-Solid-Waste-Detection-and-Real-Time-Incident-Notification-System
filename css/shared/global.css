@@ -419,6 +419,12 @@ body {
   display: none;
 }
 
+.settings-feedback[data-state="error"] {
+  border-color: #f0c1bd;
+  background: #fff5f4;
+  color: #8f1d18;
+}
+
 .search-wrap {
   position: relative;
   display: flex;
@@ -444,6 +450,12 @@ body {
   border-color: #315d48;
   background: #1b3429;
   color: #b9e5cb;
+}
+
+:root[data-theme="dark"] .settings-feedback[data-state="error"] {
+  border-color: #713c3a;
+  background: #321f20;
+  color: #ffb4ad;
 }
 
 a {

@@ -114,7 +114,7 @@
           <div class="card-head">
             <div>
               <h3>Account Settings</h3>
-              <div class="card-sub">Update administrator profile details and password</div>
+              <div class="card-sub">Update administrator profile details</div>
             </div>
             <a class="secondary-btn" href="./Admin-Profile.html">Manage Profile</a>
           </div>
@@ -189,12 +189,57 @@
           </div>
 
           <div class="security-actions">
-            <a class="secondary-btn" href="./Admin-Profile.html#changePasswordForm">Change Password</a>
+            <button class="secondary-btn" type="button" data-open-password-modal aria-haspopup="dialog" aria-controls="changePasswordModal" aria-expanded="false">Change Password</button>
           </div>
-
           <div class="security-note">Two-factor authentication and inactivity timeout are not configured for this account.</div>
         </section>
       </section>
+
+      <div class="password-modal-overlay" id="changePasswordModal" hidden>
+        <section class="password-modal" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+          <div class="password-modal-head">
+            <div>
+              <h2 id="passwordModalTitle">Change Password</h2>
+              <p>Verify your current password and choose a new one.</p>
+            </div>
+            <button class="password-modal-close" type="button" data-close-password-modal aria-label="Close change password dialog">&times;</button>
+          </div>
+          <div class="settings-feedback password-feedback" id="passwordFeedback" role="alert" aria-live="assertive" hidden></div>
+          <form id="changePasswordForm" class="security-form" data-password-role="Administrator" novalidate>
+            <div class="setting-row">
+              <label for="currentPassword"><span>Current / Temporary Password</span></label>
+              <div class="password-input-wrap">
+                <input type="password" id="currentPassword" autocomplete="current-password" placeholder="Enter current password" required>
+                <button class="password-visibility-toggle" type="button" data-password-toggle="currentPassword" aria-label="Show current password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label for="newPassword"><span>New Password</span></label>
+              <div class="password-input-wrap">
+                <input type="password" id="newPassword" autocomplete="new-password" placeholder="Minimum 8 characters" required minlength="8">
+                <button class="password-visibility-toggle" type="button" data-password-toggle="newPassword" aria-label="Show new password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label for="confirmPassword"><span>Confirm New Password</span></label>
+              <div class="password-input-wrap">
+                <input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Re-enter new password" required minlength="8">
+                <button class="password-visibility-toggle" type="button" data-password-toggle="confirmPassword" aria-label="Show confirmation password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="password-modal-actions">
+              <button class="secondary-btn" type="button" data-close-password-modal>Cancel</button>
+              <button type="submit" class="primary-btn" id="updatePasswordBtn">Update Password</button>
+            </div>
+          </form>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -235,6 +280,7 @@
   </script>
 
 <script type="module" src="../../js/shared/settings-preferences.js"></script>
+<script type="module" src="../../js/shared/change-password.js"></script>
 <script type="module" src="../../js/shared/global.js"></script>
 <script type="module" src="../../js/shared/global-search-ui.js"></script>
 

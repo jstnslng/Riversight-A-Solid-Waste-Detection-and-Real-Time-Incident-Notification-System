@@ -34,6 +34,7 @@ function showFeedback(message) {
     const feedback = document.getElementById("settingsFeedback");
     if (!feedback) return;
     feedback.textContent = message;
+    feedback.dataset.state = "success";
     feedback.hidden = false;
 }
 
