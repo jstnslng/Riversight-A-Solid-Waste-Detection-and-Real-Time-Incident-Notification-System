@@ -1,6 +1,7 @@
 import { doc, getDoc, updateDoc, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { auth, db } from "../shared/firebase-config.js";
+import { validateEmailInput, validatePhoneInput, validateTextInput } from "../shared/field-validation.js";
 
 const displayNameInput = document.getElementById('displayNameInput');
 const emailInput = document.getElementById('emailInput');
@@ -115,6 +116,9 @@ if (cancelButton) {
 if (saveButton) {
     saveButton.addEventListener('click', async () => {
         if (!currentUserRef) return;
+        if (!validateTextInput(displayNameInput, 2, 64)
+            || !validateEmailInput(emailInput)
+            || !validatePhoneInput(phoneInput, true)) return;
 
         saveButton.disabled = true;
         saveButton.textContent = 'Saving...';

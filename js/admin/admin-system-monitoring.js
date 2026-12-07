@@ -14,6 +14,7 @@ import {
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getRtspEmbedIssue, normalizeRtspEmbedUrl } from "../shared/camera-embed.js";
 import { getCachedData, setCachedData, invalidateCache } from "../shared/cache.js";
+import { validateForm, validateIPv4Input } from "../shared/field-validation.js";
 
 let data = null;
 
@@ -342,6 +343,8 @@ let data = null;
 
   addCameraForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!validateForm(addCameraForm)) return;
+    if (!validateIPv4Input(document.getElementById("camIPAddress"))) return;
     const embedUrl = normalizeRtspEmbedUrl(embedUrlInput.value);
     embedUrlError.textContent = "";
 
@@ -411,6 +414,8 @@ let data = null;
   editCameraForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!editingCameraId) return;
+    if (!validateForm(editCameraForm)) return;
+    if (!validateIPv4Input(document.getElementById("editCamIPAddress"))) return;
 
     const embedUrl = normalizeRtspEmbedUrl(editEmbedUrlInput.value);
     editEmbedUrlError.textContent = "";

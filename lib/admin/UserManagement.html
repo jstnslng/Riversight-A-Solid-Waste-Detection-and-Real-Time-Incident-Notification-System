@@ -310,37 +310,37 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="editFirstname">First Name</label>
-            <input type="text" id="editFirstname" placeholder="e.g. Juan" required>
+            <input type="text" id="editFirstname" placeholder="e.g. Juan" minlength="2" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" required>
           </div>
 
           <div class="form-group">
             <label for="editLastname">Last Name</label>
-            <input type="text" id="editLastname" placeholder="e.g. Dela Cruz" required>
+            <input type="text" id="editLastname" placeholder="e.g. Dela Cruz" minlength="2" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" required>
           </div>
 
           <div class="form-group">
             <label for="editPhone">Phone Number</label>
-            <input type="tel" id="editPhone" placeholder="+639123456789">
+            <input type="tel" id="editPhone" placeholder="+639123456789" maxlength="18" pattern="\+?[0-9\s()-]{7,18}">
           </div>
 
           <div class="form-group">
             <label for="editRegion">Region</label>
-            <input type="text" name="editRegion" id="editRegion">
+            <input type="text" name="editRegion" id="editRegion" required>
           </div>
 
           <div class="form-group">
             <label for="editProvince">Province / State</label>
-            <input type="text" name="editProvince" id="editProvince">
+            <input type="text" name="editProvince" id="editProvince" required>
           </div>
 
           <div class="form-group">
             <label for="editCity">City / Municipality</label>
-            <input type="text" name="editCity" id="editCity">
+            <input type="text" name="editCity" id="editCity" required>
           </div>
 
           <div class="form-group">
             <label for="editBarangay">Barangay</label>
-            <input type="text" name="editBarangay" id="editBarangay">
+            <input type="text" name="editBarangay" id="editBarangay" required>
           </div>
 
           <div class="form-group">
@@ -372,17 +372,17 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="addFirstname">First Name</label>
-            <input type="text" id="addFirstname" placeholder="e.g. Juan" required>
+            <input type="text" id="addFirstname" placeholder="e.g. Juan" minlength="2" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" required>
           </div>
 
           <div class="form-group">
             <label for="addLastname">Last Name</label>
-            <input type="text" id="addLastname" placeholder="e.g. Dela Cruz" required>
+            <input type="text" id="addLastname" placeholder="e.g. Dela Cruz" minlength="2" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ .'-]+" required>
           </div>
 
           <div class="form-group">
             <label for="addPhone">Phone Number</label>
-            <input type="tel" id="addPhone" placeholder="+639123456789">
+            <input type="tel" id="addPhone" placeholder="+639123456789" maxlength="18" pattern="\+?[0-9\s()-]{7,18}">
           </div>
 
           <div class="form-group">

@@ -7,6 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, updateDoc, serverTimestamp, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { auth, db, saveLoginSession, getRememberedAccount, clearRememberedAccount } from "../shared/firebase-config.js";
+import { validateForm } from "../shared/field-validation.js";
 
 const loginForm = document.getElementById('loginForm');
 const userField = document.getElementById('username');
@@ -39,6 +40,7 @@ toggleBtn.addEventListener('click', () => {
 
 loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!validateForm(loginForm)) return;
     loginMessage.hidden = true;
     loginMessageText.textContent = '';
 

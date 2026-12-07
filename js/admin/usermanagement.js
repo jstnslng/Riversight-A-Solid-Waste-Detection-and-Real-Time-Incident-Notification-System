@@ -19,6 +19,7 @@ import {
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { auth, db, firebaseConfig } from "../shared/firebase-config.js";
+import { validateForm, validatePhoneInput } from "../shared/field-validation.js";
 
 const loadingOverlay = document.getElementById('loadingOverlay');
 const mainContent = document.getElementById('usermanagement-Main');
@@ -429,6 +430,8 @@ function closeEditModal() {
 
 editUserForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!validateForm(editUserForm)) return;
+    if (!validatePhoneInput(document.getElementById('editPhone'), false)) return;
 
     const userId = document.getElementById('editUserId').value;
     const updatedPayload = {
@@ -510,6 +513,8 @@ cancelAddBtn?.addEventListener('click', closeAddModal);
 
 addUserForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!validateForm(addUserForm)) return;
+    if (!validatePhoneInput(document.getElementById('addPhone'), false)) return;
 
     const saveAddBtn = document.getElementById('saveAddBtn');
     if (saveAddBtn) {

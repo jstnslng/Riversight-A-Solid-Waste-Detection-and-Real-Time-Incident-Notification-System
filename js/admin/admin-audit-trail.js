@@ -240,6 +240,13 @@ function updateStats(rows) {
 }
 
 function applyFilters(resetPage = true) {
+    if (startDateInput?.value && endDateInput?.value && startDateInput.value > endDateInput.value) {
+        endDateInput.setCustomValidity("End date must be on or after the start date.");
+        endDateInput.reportValidity();
+        return;
+    }
+    startDateInput?.setCustomValidity("");
+    endDateInput?.setCustomValidity("");
     const startDate = startDateInput?.value ? new Date(`${startDateInput.value}T00:00:00`) : null;
     const endDate = endDateInput?.value ? new Date(`${endDateInput.value}T23:59:59`) : null;
     const selectedAction = (actionFilterSelect?.value || 'all').toLowerCase();

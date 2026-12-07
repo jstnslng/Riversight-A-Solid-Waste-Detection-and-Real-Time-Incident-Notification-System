@@ -160,12 +160,12 @@
       <form class="modal-form" id="addCameraForm">
         <div class="form-group">
           <label for="camId">Camera ID *</label>
-          <input type="text" id="camId" name="camId" placeholder="e.g., CAM-001" required>
+          <input type="text" id="camId" name="camId" placeholder="e.g., CAM-001" minlength="3" maxlength="30" pattern="[A-Za-z0-9_-]+" required>
         </div>
 
         <div class="form-group">
           <label for="camTitle">Camera Title *</label>
-          <input type="text" id="camTitle" name="camTitle" placeholder="e.g., Buwaya South" required>
+          <input type="text" id="camTitle" name="camTitle" placeholder="e.g., Buwaya South" minlength="2" maxlength="100" required>
         </div>
 
         <div class="form-group">
@@ -194,12 +194,12 @@
 
         <div class="form-group">
           <label for="camIPAddress">IP Address *</label>
-          <input type="text" id="camIPAddress" name="ipAddress" placeholder="e.g., 192.168.10.41" required>
+          <input type="text" id="camIPAddress" name="ipAddress" placeholder="e.g., 192.168.10.41" maxlength="15" required>
         </div>
 
         <div class="form-group">
           <label for="camResolution">Resolution</label>
-          <input type="text" id="camResolution" name="resolution" placeholder="e.g., 1920 x 1080">
+          <input type="text" id="camResolution" name="resolution" placeholder="e.g., 1920 x 1080" pattern="[0-9]{2,5}[ ]*[xX][ ]*[0-9]{2,5}">
         </div>
 
         <div class="form-group">
@@ -246,42 +246,42 @@
       <form class="modal-form" id="editCameraForm">
         <div class="form-group">
           <label for="editCamId">Camera ID *</label>
-          <input type="text" id="editCamId" name="camId" placeholder="e.g., CAM-001" required>
+          <input type="text" id="editCamId" name="camId" placeholder="e.g., CAM-001" minlength="3" maxlength="30" pattern="[A-Za-z0-9_-]+" required>
         </div>
 
         <div class="form-group">
           <label for="editCamTitle">Camera Title *</label>
-          <input type="text" id="editCamTitle" name="camTitle" placeholder="e.g., Buwaya South" required>
+          <input type="text" id="editCamTitle" name="camTitle" placeholder="e.g., Buwaya South" minlength="2" maxlength="100" required>
         </div>
 
         <div class="form-group">
             <label for="editRegion">Region</label>
-            <input type="text" name="editRegion" id="editRegion">
+            <input type="text" name="editRegion" id="editRegion" required>
           </div>
 
           <div class="form-group">
             <label for="editProvince">Province / State</label>
-            <input type="text" name="editProvince" id="editProvince">
+            <input type="text" name="editProvince" id="editProvince" required>
           </div>
 
           <div class="form-group">
             <label for="editCity">City / Municipality</label>
-            <input type="text" name="editCity" id="editCity">
+            <input type="text" name="editCity" id="editCity" required>
           </div>
 
           <div class="form-group">
             <label for="editBarangay">Barangay</label>
-            <input type="text" name="editBarangay" id="editBarangay">
+            <input type="text" name="editBarangay" id="editBarangay" required>
           </div>
 
         <div class="form-group">
           <label for="editCamIPAddress">IP Address *</label>
-          <input type="text" id="editCamIPAddress" name="ipAddress" placeholder="e.g., 192.168.10.41" required>
+          <input type="text" id="editCamIPAddress" name="ipAddress" placeholder="e.g., 192.168.10.41" maxlength="15" required>
         </div>
 
         <div class="form-group">
           <label for="editCamResolution">Resolution</label>
-          <input type="text" id="editCamResolution" name="resolution" placeholder="e.g., 1920 x 1080">
+          <input type="text" id="editCamResolution" name="resolution" placeholder="e.g., 1920 x 1080" pattern="[0-9]{2,5}[ ]*[xX][ ]*[0-9]{2,5}">
         </div>
 
         <div class="form-group">

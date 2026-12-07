@@ -1,6 +1,7 @@
 import { doc, getDoc, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { updatePassword, reauthenticateWithCredential, EmailAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { auth, db } from "./firebase-config.js";
+import { setFieldValidation, validateForm } from "./field-validation.js";
 
 const changePasswordForm = document.getElementById('changePasswordForm');
 
@@ -91,6 +92,7 @@ if (changePasswordForm) {
 
     changePasswordForm.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!validateForm(changePasswordForm)) return;
 
         const currentPassword = document.getElementById('currentPassword').value;
         const newPassword = document.getElementById('newPassword').value;
@@ -110,6 +112,20 @@ if (changePasswordForm) {
 
         if (newPassword.length < 8) {
             showPasswordFeedback("Password must be at least 8 characters long.");
+            document.getElementById('newPassword').focus();
+            return;
+        }
+
+        if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+            showPasswordFeedback("New password must contain at least one letter and one number.");
+            setFieldValidation(document.getElementById('newPassword'), false, "Use at least one letter and one number.");
+            document.getElementById('newPassword').focus();
+            return;
+        }
+
+        if (newPassword === currentPassword) {
+            showPasswordFeedback("New password must be different from your current password.");
+            setFieldValidation(document.getElementById('newPassword'), false, "Use a password different from the current one.");
             document.getElementById('newPassword').focus();
             return;
         }

@@ -70,6 +70,13 @@ function updateFilterDropdowns(reports) {
 }
 
 function applyFilters() {
+    if (startDateFilter?.value && endDateFilter?.value && startDateFilter.value > endDateFilter.value) {
+        endDateFilter.setCustomValidity("End date must be on or after the start date.");
+        endDateFilter.reportValidity();
+        return;
+    }
+    startDateFilter?.setCustomValidity("");
+    endDateFilter?.setCustomValidity("");
     const selectedStation = stationFilter?.value || 'ALL';
     const selectedCamera = cameraFilter?.value || 'ALL';
     const selectedSeverity = severityFilter?.value || 'ALL';

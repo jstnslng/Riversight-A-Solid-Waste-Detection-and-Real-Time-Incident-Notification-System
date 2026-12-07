@@ -1,6 +1,7 @@
 import { doc, getDoc, updateDoc, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { auth, db } from "../shared/firebase-config.js";
+import { validateEmailInput, validatePhoneInput, validateTextInput } from "../shared/field-validation.js";
 
 const loadingOverlay = document.getElementById('loadingOverlay');
 const mainContent = document.getElementById('profileMain');
@@ -140,6 +141,9 @@ cancelButton.addEventListener('click', () => {
 
 saveButton.addEventListener('click', async () => {
     if (!currentUserRef) return;
+    if (!validateTextInput(usernameInput, 3, 64)
+        || !validateEmailInput(emailInput)
+        || !validatePhoneInput(phoneInput, true)) return;
 
     saveButton.disabled = true;
     saveButton.textContent = 'Saving...';

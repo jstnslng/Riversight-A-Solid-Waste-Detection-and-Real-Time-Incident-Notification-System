@@ -43,7 +43,7 @@
               <circle cx="12" cy="8" r="4"/>
               <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
             </svg>
-            <input type="text" id="username" name="username" placeholder="user@gmail.com" autocomplete="email" required>
+            <input type="text" id="username" name="username" placeholder="user@gmail.com" autocomplete="email" minlength="3" maxlength="64" pattern="[A-Za-z0-9._-]+(?:@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?" required>
           </div>
         </div>
 
@@ -57,7 +57,7 @@
               <rect x="5" y="11" width="14" height="9" rx="2"/>
               <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
             </svg>
-            <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+            <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" minlength="6" maxlength="128" required>
             <button type="button" class="toggle-visibility" id="togglePw" aria-label="Show password">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16">
                 <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/>

@@ -176,16 +176,15 @@
           <div class="profile-details">
             <label class="field-group">
               <span>Username</span>
-              <input type="text" value="admin" placeholder="Username" data-editable-field disabled>
+              <input type="text" value="admin" placeholder="Username" data-editable-field minlength="3" maxlength="64" pattern="[A-Za-z0-9._-]+" required disabled>
             </label>
             <label class="field-group">
               <span>Email Address</span>
-              <input type="email" value="admin@riversight.gov.ph" placeholder="Email Address" data-editable-field
-                disabled>
+              <input type="email" value="admin@riversight.gov.ph" placeholder="Email Address" data-editable-field maxlength="100" required disabled>
             </label>
             <label class="field-group">
               <span>Phone Number</span>
-              <input type="tel" value="+63 912 345 6789" placeholder="Phone Number" data-editable-field disabled>
+              <input type="tel" value="+63 912 345 6789" placeholder="Phone Number" data-editable-field maxlength="18" required disabled>
             </label>
           </div>
         </section>
