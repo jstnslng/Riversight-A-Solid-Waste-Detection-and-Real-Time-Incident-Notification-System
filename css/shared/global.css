@@ -34,6 +34,21 @@ body {
   color: var(--text);
 }
 
+.layout > .sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 700px) {
+  .layout > .sidebar {
+    height: auto;
+  }
+}
+
 :root[data-theme="dark"] body {
   background: #090b0d;
   color: var(--text);

@@ -2,10 +2,10 @@
 
 :root {
   --ink: #111111;
-  --paper: #eef0ef;
+  --paper: #f8f9f8;
   --card: #ffffff;
   --muted: #6b6b6b;
-  --border: #e4e4e4;
+  --border: #e2e8de;
   --green: #1a9e57;
   --red: #d33c3c;
   --orange: #e0602a;
@@ -23,16 +23,30 @@ body {
 .topbar {
   background: var(--ink);
   color: #fff;
-  padding: 14px 32px;
+  height: 64px;
+  padding: 0 18px;
   font-size: 14px;
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 8px;
+  border-bottom: 1px solid var(--border);
 }
 .topbar-icon { width: 15px; height: 15px; }
+.topbar-title-wrap {
+  order: 1;
+  margin-right: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
 
-.layout { display: flex; min-height: calc(100vh - 46px); }
+.layout { display: flex; min-height: calc(100vh - 64px); }
 
 /* Sidebar */
 .sidebar {
