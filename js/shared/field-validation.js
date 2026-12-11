@@ -21,8 +21,8 @@ export function validateEmailInput(input) {
     const value = input?.value.trim() || "";
     return setFieldValidation(
         input,
-        /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value),
-        "Enter a valid email address."
+        /^[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*@[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)+$/.test(value),
+        "Email addresses can only contain letters, numbers, periods (.), and one @ symbol."
     );
 }
 
@@ -34,6 +34,17 @@ export function validatePhoneInput(input, required = false) {
         input,
         /^\+?[0-9\s()-]{7,18}$/.test(value) && value.replace(/\D/g, "").length >= 7,
         "Enter a valid phone number."
+    );
+}
+
+export function validatePhilippinePhoneInput(input, required = false) {
+    if (!input) return false;
+    const value = input.value.trim();
+    if (!value) return setFieldValidation(input, !required, "Enter a phone number.");
+    return setFieldValidation(
+        input,
+        /^\+63(?:[\s()-]*\d){9}$/.test(value),
+        "Enter a Philippine phone number starting with +63 followed by 9 digits."
     );
 }
 

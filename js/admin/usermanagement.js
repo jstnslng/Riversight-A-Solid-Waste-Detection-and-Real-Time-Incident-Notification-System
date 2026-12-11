@@ -19,7 +19,7 @@ import {
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { auth, db, firebaseConfig } from "../shared/firebase-config.js";
-import { validateForm, validatePhoneInput } from "../shared/field-validation.js";
+import { validateForm, validatePhilippinePhoneInput } from "../shared/field-validation.js";
 
 const loadingOverlay = document.getElementById('loadingOverlay');
 const mainContent = document.getElementById('usermanagement-Main');
@@ -41,13 +41,19 @@ const totalAccountsSub = document.querySelector('.updated-row');
 const addUserBtn = document.getElementById('addUserBtn');
 const addUserModal = document.getElementById('addUserModal');
 const addUserForm = document.getElementById('addUserForm');
+const addPhoneInput = document.getElementById('addPhone');
 const closeAddModalBtn = document.getElementById('closeAddModalBtn');
 const cancelAddBtn = document.getElementById('cancelAddBtn');
 
 const editUserModal = document.getElementById('editUserModal');
 const editUserForm = document.getElementById('editUserForm');
+const editPhoneInput = document.getElementById('editPhone');
 const closeEditModalBtn = document.getElementById('closeEditModalBtn');
 const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+[addPhoneInput, editPhoneInput].forEach((input) => {
+    input?.addEventListener('input', () => input.setCustomValidity(''));
+});
 
 const statusFilterSelect = document.getElementById('statusFilterSelect');
 const roleFilterSelect = document.getElementById('roleFilterSelect');
@@ -431,13 +437,13 @@ function closeEditModal() {
 editUserForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(editUserForm)) return;
-    if (!validatePhoneInput(document.getElementById('editPhone'), false)) return;
+    if (!validatePhilippinePhoneInput(editPhoneInput, false)) return;
 
     const userId = document.getElementById('editUserId').value;
     const updatedPayload = {
         firstname: document.getElementById('editFirstname').value.trim(),
         lastname: document.getElementById('editLastname').value.trim(),
-        phone_no: document.getElementById('editPhone').value.trim(),
+        phone_no: editPhoneInput.value.trim(),
         region: document.getElementById('editRegion').value,
         province: document.getElementById('editProvince').value,
         city: document.getElementById('editCity').value,
@@ -514,7 +520,7 @@ cancelAddBtn?.addEventListener('click', closeAddModal);
 addUserForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(addUserForm)) return;
-    if (!validatePhoneInput(document.getElementById('addPhone'), false)) return;
+    if (!validatePhilippinePhoneInput(addPhoneInput, false)) return;
 
     const saveAddBtn = document.getElementById('saveAddBtn');
     if (saveAddBtn) {
@@ -539,7 +545,7 @@ addUserForm?.addEventListener('submit', async (e) => {
             firstname: firstName,
             lastname: lastName,
             email_address: email,
-            phone_no: document.getElementById('addPhone').value.trim(),
+            phone_no: addPhoneInput.value.trim(),
             role: role,
             region: document.getElementById('region-text').value,
             province: document.getElementById('province-text').value,
