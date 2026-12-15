@@ -276,8 +276,13 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <span class="results-count">Live Streaming Synced Database Records</span>
+        <div class="table-footer" id="reportPaginationFooter">
+          <span class="results-count" id="reportResultsCount">Showing 0 of 0 records</span>
+          <div class="pagination-controls" id="reportPaginationControls">
+            <button type="button" class="pagination-btn" id="prevReportPageBtn" disabled>Previous</button>
+            <span class="pagination-info" id="reportPageInfo">Page 1 of 1</span>
+            <button type="button" class="pagination-btn" id="nextReportPageBtn" disabled>Next</button>
+          </div>
         </div>
       </section>
 

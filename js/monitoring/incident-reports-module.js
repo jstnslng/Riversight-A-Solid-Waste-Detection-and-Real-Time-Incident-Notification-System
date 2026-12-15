@@ -1,21 +1,42 @@
 import { db } from "../shared/firebase-config.js";
 import {
   collection,
+  query,
+  limit,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getCachedData, setCachedData } from "../shared/cache.js";
 
 /*
-  Incident Reports, live from Firestore.
-  Sources: `reports`, `incidents` (created in Incident Evaluation), and
-  `detections` that have not become an incident yet.
+  Incident Reports, live from Firestore with sessionStorage cache hydration.
+  Sources: `reports`, `incidents` (created in Incident Evaluation),
+  `detections` that have not become an incident yet, and `cleanup_requests`.
 */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TREND_WEEKS = 4;   // Wk 1 = oldest week, Wk 4 = most recent 7 days
-const DONUT_DAYS = 30;   // window for the severity donut
+const TREND_WEEKS = 4;
+const DONUT_DAYS = 30;
 const PLASTIC_WORDS = ["plastic", "poly", "bottle", "bag", "styrofoam"];
 const CHART = { bottom: 180, plotHeight: 150, xStart: 42, xStep: 120, barWidth: 26 };
 const STATUS_CLASS = { Detected: "evaluated", Dismissed: "resolved" };
+
+const PAGE_SIZE = 10;
+let currentPage = 1;
+
+const FETCH_LIMITS = {
+  reports: 200,
+  incidents: 200,
+  detections: 200,
+  cleanupRequests: 150
+};
+
+const CACHE_KEYS = {
+  reports: "incident_reports_reports",
+  incidents: "incident_reports_incidents",
+  detections: "incident_reports_detections",
+  cleanupRequests: "incident_reports_cleanup_requests"
+};
+const CACHE_TTL_MINUTES = 5;
 
 const state = { reports: [], incidents: [], detections: [], cleanupRequests: [] };
 const pendingReportSources = new Set(["reports", "incidents", "detections"]);
@@ -33,7 +54,7 @@ function finishReportLoading() {
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    ({ "&": "&", "<": "<", ">": ">", '"': `"`, "'": "'" }[c]));
 
 function toDate(value) {
   if (!value) return null;
@@ -41,6 +62,63 @@ function toDate(value) {
   if (typeof value.seconds === "number") return new Date(value.seconds * 1000);
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function serializeRowForCache(row) {
+  return {
+    ...row,
+    date: row.date instanceof Date && !Number.isNaN(row.date.getTime())
+      ? row.date.toISOString()
+      : null
+  };
+}
+
+function hydrateRowFromCache(row) {
+  return {
+    ...row,
+    date: row.date ? toDate(row.date) : null
+  };
+}
+
+function hydrateCachedState() {
+  const cachedReports = getCachedData(CACHE_KEYS.reports);
+  const cachedIncidents = getCachedData(CACHE_KEYS.incidents);
+  const cachedDetections = getCachedData(CACHE_KEYS.detections);
+  const cachedCleanup = getCachedData(CACHE_KEYS.cleanupRequests);
+
+  let hydratedAnyReports = false;
+
+  if (Array.isArray(cachedReports)) {
+    state.reports = cachedReports.map(hydrateRowFromCache);
+    pendingReportSources.delete("reports");
+    hydratedAnyReports = true;
+  }
+  if (Array.isArray(cachedIncidents)) {
+    state.incidents = cachedIncidents.map(hydrateRowFromCache);
+    pendingReportSources.delete("incidents");
+    hydratedAnyReports = true;
+  }
+  if (Array.isArray(cachedDetections)) {
+    state.detections = cachedDetections.map(hydrateRowFromCache);
+    pendingReportSources.delete("detections");
+    hydratedAnyReports = true;
+  }
+
+  if (hydratedAnyReports) {
+    finishReportLoading();
+    const rows = buildRows();
+    renderSummary(rows);
+    renderTrends(rows);
+    renderDonut(rows);
+    renderTable(rows);
+  }
+
+  if (Array.isArray(cachedCleanup)) {
+    state.cleanupRequests = cachedCleanup;
+    document.getElementById("averageResponseTime")?.setAttribute("aria-busy", "false");
+    document.getElementById("cleanupSuccessRate")?.setAttribute("aria-busy", "false");
+    renderCleanupMetrics();
+  }
 }
 
 function normSeverity(value) {
@@ -86,7 +164,6 @@ function toRow(docSnap, source) {
 }
 
 function buildRows() {
-  // A detection that already became an incident/report is shown once, as the incident.
   const linked = new Set();
   [...state.reports, ...state.incidents].forEach((r) => {
     if (r.detectionId) linked.add(r.detectionId);
@@ -165,8 +242,19 @@ function renderCleanupMetrics() {
 }
 
 function listenCleanupRequests() {
-  onSnapshot(collection(db, "cleanup_requests"), (snapshot) => {
-    state.cleanupRequests = snapshot.docs.map((requestDoc) => requestDoc.data());
+  const q = query(collection(db, "cleanup_requests"), limit(FETCH_LIMITS.cleanupRequests));
+  onSnapshot(q, (snapshot) => {
+    const requests = snapshot.docs.map((requestDoc) => {
+      const data = requestDoc.data();
+      return {
+        status: data.status,
+        cleanupOutcome: data.cleanupOutcome,
+        requestedAt: toDate(data.requestedAt)?.toISOString() || null,
+        acknowledgedAt: toDate(data.acknowledgedAt)?.toISOString() || null
+      };
+    });
+    state.cleanupRequests = requests;
+    setCachedData(CACHE_KEYS.cleanupRequests, requests, CACHE_TTL_MINUTES);
     document.getElementById("averageResponseTime")?.setAttribute("aria-busy", "false");
     document.getElementById("cleanupSuccessRate")?.setAttribute("aria-busy", "false");
     renderCleanupMetrics();
@@ -174,6 +262,7 @@ function listenCleanupRequests() {
     console.error("Could not load cleanup request metrics:", error);
     document.getElementById("averageResponseTime")?.setAttribute("aria-busy", "false");
     document.getElementById("cleanupSuccessRate")?.setAttribute("aria-busy", "false");
+    if (state.cleanupRequests.length) return;
     const responseTimeLabel = document.getElementById("averageResponseTime");
     const responseTimeNote = document.getElementById("responseTimeNote");
     const successRateLabel = document.getElementById("cleanupSuccessRate");
@@ -266,15 +355,39 @@ function renderDonut(rows) {
 
 function renderTable(rows) {
   const tableBody = document.getElementById("incidentTableBody");
+  const countEl = document.getElementById("reportResultsCount");
+  const pageInfoEl = document.getElementById("reportPageInfo");
+  const prevBtn = document.getElementById("prevReportPageBtn");
+  const nextBtn = document.getElementById("nextReportPageBtn");
   if (!tableBody) return;
 
   const severity = document.getElementById("severitySelect")?.value || "ALL";
   const status = document.getElementById("statusSelect")?.value || "ALL";
 
-  const visible = rows.filter((r) =>
+  const filtered = rows.filter((r) =>
     (severity === "ALL" || r.severity === severity.toUpperCase()) &&
     (status === "ALL" || r.status.toLowerCase() === status.toLowerCase())
-  ).slice(0, 200);
+  );
+
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
+  const visible = filtered.slice(startIdx, endIdx);
+
+  if (countEl) {
+    countEl.textContent = totalItems
+      ? `Showing ${startIdx + 1}–${endIdx} of ${totalItems} records`
+      : "Showing 0 of 0 records";
+  }
+  if (pageInfoEl) {
+    pageInfoEl.textContent = `Page ${currentPage} of ${totalPages}`;
+  }
+  if (prevBtn) prevBtn.disabled = currentPage <= 1;
+  if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 
   if (!visible.length) {
     tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: #6b7280;">No reports found matching criteria.</td></tr>`;
@@ -317,8 +430,26 @@ function initControls() {
     });
   }
 
-  document.getElementById("severitySelect")?.addEventListener("change", renderAll);
-  statusSelect?.addEventListener("change", renderAll);
+  document.getElementById("severitySelect")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderAll();
+  });
+  statusSelect?.addEventListener("change", () => {
+    currentPage = 1;
+    renderAll();
+  });
+
+  document.getElementById("prevReportPageBtn")?.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      renderAll();
+    }
+  });
+
+  document.getElementById("nextReportPageBtn")?.addEventListener("click", () => {
+    currentPage += 1;
+    renderAll();
+  });
 
   const btnLines = document.getElementById("btnShowLines");
   const btnBars = document.getElementById("btnShowBars");
@@ -340,9 +471,13 @@ function initControls() {
   });
 }
 
-function listen(collectionName, key, source) {
-  onSnapshot(collection(db, collectionName), (snapshot) => {
-    state[key] = snapshot.docs.map((docSnap) => toRow(docSnap, source));
+function listen(collectionName, key, cacheKey, source) {
+  const q = query(collection(db, "cleanup_requests"), limit(FETCH_LIMITS.cleanupRequests));
+  onSnapshot(q, (snapshot) => {
+    const rows = snapshot.docs.map((docSnap) => toRow(docSnap, source));
+    state[key] = rows;
+    setCachedData(cacheKey, rows.map(serializeRowForCache), CACHE_TTL_MINUTES);
+
     const isInitialSnapshot = pendingReportSources.has(collectionName);
     pendingReportSources.delete(collectionName);
     if (pendingReportSources.size === 0) {
@@ -368,9 +503,10 @@ function listen(collectionName, key, source) {
 
 function init() {
   initControls();
-  listen("reports", "reports", "report");
-  listen("incidents", "incidents", "incident");
-  listen("detections", "detections", "detection");
+  hydrateCachedState();
+  listen("reports", "reports", CACHE_KEYS.reports, "report");
+  listen("incidents", "incidents", CACHE_KEYS.incidents, "incident");
+  listen("detections", "detections", CACHE_KEYS.detections, "detection");
   listenCleanupRequests();
 }
 
