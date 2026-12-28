@@ -39,7 +39,7 @@ const CACHE_KEYS = {
 const CACHE_TTL_MINUTES = 5;
 
 const state = { reports: [], incidents: [], detections: [], cleanupRequests: [] };
-const pendingReportSources = new Set(["reports", "incidents", "detections"]);
+const pendingReportSources = new Set(["incidents"]);
 const failedReportSources = new Set();
 
 function finishReportLoading() {
@@ -54,7 +54,7 @@ function finishReportLoading() {
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&", "<": "<", ">": ">", '"': `"`, "'": "'" }[c]));
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function toDate(value) {
   if (!value) return null;
@@ -81,30 +81,12 @@ function hydrateRowFromCache(row) {
 }
 
 function hydrateCachedState() {
-  const cachedReports = getCachedData(CACHE_KEYS.reports);
   const cachedIncidents = getCachedData(CACHE_KEYS.incidents);
-  const cachedDetections = getCachedData(CACHE_KEYS.detections);
   const cachedCleanup = getCachedData(CACHE_KEYS.cleanupRequests);
 
-  let hydratedAnyReports = false;
-
-  if (Array.isArray(cachedReports)) {
-    state.reports = cachedReports.map(hydrateRowFromCache);
-    pendingReportSources.delete("reports");
-    hydratedAnyReports = true;
-  }
   if (Array.isArray(cachedIncidents)) {
     state.incidents = cachedIncidents.map(hydrateRowFromCache);
     pendingReportSources.delete("incidents");
-    hydratedAnyReports = true;
-  }
-  if (Array.isArray(cachedDetections)) {
-    state.detections = cachedDetections.map(hydrateRowFromCache);
-    pendingReportSources.delete("detections");
-    hydratedAnyReports = true;
-  }
-
-  if (hydratedAnyReports) {
     finishReportLoading();
     const rows = buildRows();
     renderSummary(rows);
@@ -164,13 +146,7 @@ function toRow(docSnap, source) {
 }
 
 function buildRows() {
-  const linked = new Set();
-  [...state.reports, ...state.incidents].forEach((r) => {
-    if (r.detectionId) linked.add(r.detectionId);
-  });
-  const detections = state.detections.filter((r) => !linked.has(r.docId));
-
-  return [...state.reports, ...state.incidents, ...detections]
+  return [...state.incidents]
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
 }
 
@@ -472,7 +448,7 @@ function initControls() {
 }
 
 function listen(collectionName, key, cacheKey, source) {
-  const q = query(collection(db, "cleanup_requests"), limit(FETCH_LIMITS.cleanupRequests));
+  const q = query(collection(db, collectionName), limit(FETCH_LIMITS[key] || 200));
   onSnapshot(q, (snapshot) => {
     const rows = snapshot.docs.map((docSnap) => toRow(docSnap, source));
     state[key] = rows;
@@ -504,11 +480,122 @@ function listen(collectionName, key, cacheKey, source) {
 function init() {
   initControls();
   hydrateCachedState();
-  listen("reports", "reports", CACHE_KEYS.reports, "report");
   listen("incidents", "incidents", CACHE_KEYS.incidents, "incident");
-  listen("detections", "detections", CACHE_KEYS.detections, "detection");
   listenCleanupRequests();
 }
+
+function getFilteredReportRows() {
+  const severity = document.getElementById("severitySelect")?.value || "ALL";
+  const status = document.getElementById("statusSelect")?.value || "ALL";
+
+  return buildRows().filter((r) =>
+    (severity === "ALL" || r.severity === severity.toUpperCase()) &&
+    (status === "ALL" || r.status.toLowerCase() === status.toLowerCase())
+  );
+}
+
+function formatReportDate(date) {
+  if (!date) return "N/A";
+  return date.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function exportIncidentReportsCSV() {
+  const rows = getFilteredReportRows();
+  if (!rows.length) {
+    alert("No incident reports available to export.");
+    return;
+  }
+
+  const headers = ["Report ID", "Source", "Location Node", "Detection Type", "Severity", "Status", "Timestamp"];
+  const lines = rows.map((r) => [
+    r.label,
+    r.source,
+    r.location,
+    r.type,
+    r.severity,
+    r.status,
+    formatReportDate(r.date)
+  ]);
+
+  const csv = [headers, ...lines]
+    .map((cols) => cols.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `incident_reports_${Date.now()}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function getIncidentSummaryRows() {
+  const text = (id) => document.getElementById(id)?.textContent?.trim() || "0";
+  return [
+    ["Total Detections", text("totalDetectionsCount")],
+    ["Active Incidents", text("activeIncidentsCount")],
+    ["Avg Response Time", text("averageResponseTime")],
+    ["Verified Cleanup Success", text("cleanupSuccessRate")]
+  ];
+}
+
+function exportIncidentReportsPDF() {
+  const rows = getFilteredReportRows();
+  const jsPDFCtor = window.jspdf?.jsPDF;
+  if (!jsPDFCtor) {
+    alert("PDF library failed to load.");
+    return;
+  }
+
+  const pdf = new jsPDFCtor("landscape");
+  let cursorY = 16;
+
+  pdf.setFontSize(16);
+  pdf.text("RiverSight Incident & Detection Reports", 14, cursorY);
+  cursorY += 8;
+
+  pdf.setFontSize(11);
+  pdf.text("Summary Metrics", 14, cursorY);
+  pdf.autoTable({
+    head: [["Metric", "Value"]],
+    body: getIncidentSummaryRows(),
+    startY: cursorY + 3,
+    theme: "grid",
+    headStyles: { fillColor: [17, 17, 17] }
+  });
+
+  cursorY = pdf.lastAutoTable.finalY + 10;
+  pdf.text("Incident & Detection Archive", 14, cursorY);
+
+  pdf.autoTable({
+    head: [["ID", "Location Node", "Detection Type", "Severity", "Status", "Timestamp"]],
+    body: rows.map((r) => [
+      r.label,
+      r.location,
+      r.type,
+      r.severity,
+      r.status,
+      formatReportDate(r.date)
+    ]),
+    startY: cursorY + 3,
+    theme: "striped",
+    headStyles: { fillColor: [17, 17, 17] }
+  });
+
+  pdf.save(`incident_reports_${Date.now()}.pdf`);
+}
+
+document.getElementById("pdf-export-btn")?.addEventListener("click", exportIncidentReportsPDF);
+document.getElementById("csv-export-btn")?.addEventListener("click", exportIncidentReportsCSV);
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
