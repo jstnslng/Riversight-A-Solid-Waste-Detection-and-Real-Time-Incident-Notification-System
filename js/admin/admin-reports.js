@@ -41,6 +41,10 @@ const includeChartsInput = document.getElementById('include-charts');
 const includeTableInput = document.getElementById('include-table');
 const confirmExportBtn = document.getElementById('confirm-export-btn');
 
+const PAGE_SIZE = 10;
+const paginationContainer = document.getElementById('reports-pagination');
+let currentPage = 1;
+
 let allReports = [];
 let allCameras = [];
 let currentlyDisplayedReports = [];
@@ -61,9 +65,9 @@ function populateSelectOptions(selectElement, items, defaultLabel) {
     });
 }
 
-function updateFilterDropdowns(reports) {
-    const stations = [...new Set(reports.map(r => r.location).filter(Boolean))];
-    const cameras = [...new Set(reports.map(r => r.camId).filter(Boolean))];
+function updateFilterDropdowns(incidents) {
+    const stations = [...new Set(incidents.map(r => r.locationNode).filter(Boolean))];
+    const cameras = [...new Set(incidents.map(r => r.cameraId).filter(Boolean))];
 
     populateSelectOptions(stationFilter, stations, 'All Stations');
     populateSelectOptions(cameraFilter, cameras, 'All Cameras');
@@ -86,8 +90,10 @@ function applyFilters() {
     const endDate = endDateFilter?.value ? new Date(`${endDateFilter.value}T23:59:59.999`) : null;
 
     const filteredReports = allReports.filter(report => {
-        const matchStation = selectedStation === 'ALL' || report.location === selectedStation;
-        const matchCamera = selectedCamera === 'ALL' || report.camId === selectedCamera;
+        const station = report.locationNode || 'N/A';
+        const camera = report.cameraId || report.camId || 'N/A';
+        const matchStation = selectedStation === 'ALL' || station === selectedStation;
+        const matchCamera = selectedCamera === 'ALL' || camera === selectedCamera;
         const matchSeverity = selectedSeverity === 'ALL' || (report.severity || '').toLowerCase() === selectedSeverity.toLowerCase();
         const matchStatus = selectedStatus === 'ALL' || (report.status || '').toLowerCase() === selectedStatus.toLowerCase();
 
@@ -119,12 +125,12 @@ function resetFilters() {
     if (endDateFilter) endDateFilter.value = '';
 }
 
-async function fetchReportStats(forceRefresh = false) {
+async function fetchIncidentStats(forceRefresh = false) {
     try {
         if (!forceRefresh) {
-            const cachedReports = getCachedData('reports_list');
-            if (cachedReports) {
-                allReports = cachedReports;
+            const cachedIncidents = getCachedData('incidents_list');
+            if (cachedIncidents) {
+                allReports = cachedIncidents;
                 updateStats();
                 displayReports(allReports);
                 updateFilterDropdowns(allReports);
@@ -136,14 +142,14 @@ async function fetchReportStats(forceRefresh = false) {
             }
         }
 
-        const q = query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(200));
+        const q = query(collection(db, "incidents"), orderBy("createdAt", "desc"), limit(200));
         const querySnapshot = await getDocs(q);
         allReports = querySnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
         }));
 
-        setCachedData('reports_list', allReports, 5);
+        setCachedData('incidents_list', allReports, 5);
 
         updateStats();
         displayReports(allReports);
@@ -155,7 +161,7 @@ async function fetchReportStats(forceRefresh = false) {
         renderSeverityDistribution(severityDonutSvg, allReports);
         renderCameraActivity(allReports, allCameras);
     } catch (error) {
-        console.error("Error fetching report stats:", error);
+        console.error("Error fetching incident stats:", error);
     }
 }
 
@@ -200,10 +206,16 @@ function updateStats() {
     }).length;
 
     const totalDetections = 0; // hardcoded for now, change once detections are implemented
+    const resolvedIncidents = allReports.filter(
+        report => (report.status || '').toLowerCase() === 'resolved'
+        ).length;
     const activeCameras = allCameras.filter(camera => (camera.status || "offline").toLowerCase() === "online").length;
-    const criticalAlerts = allReports.filter(report =>
-        (report.severity || "").toLowerCase() === "critical" || (report.severity || "").toLowerCase() === "severe" && (report.status || "").toLowerCase() === "ongoing").length;
-    const resolvedIncidents = allReports.filter(report => (report.status || "").toLowerCase() === "resolved").length;
+    const activeStatuses = new Set(['ongoing', 'escalated', 'dispatched', 'open', 'evaluated']);
+    const criticalAlerts = allReports.filter(report => {
+        const sev = (report.severity || '').toLowerCase();
+        const status = (report.status || '').toLowerCase();
+        return (sev === 'critical' || sev === 'severe') && activeStatuses.has(status);
+    }).length;
 
     if (totalReportsOutput) totalReportsOutput.textContent = totalReports.toLocaleString();
     if (totalIncidentsOutput) totalIncidentsOutput.textContent = totalIncidents.toLocaleString();
@@ -215,7 +227,7 @@ function updateStats() {
 
 onAuthStateChanged(auth, (user) => {
     if (!user) return;
-    fetchReportStats();
+    fetchIncidentStats();
     fetchCameraStats();
 });
 
@@ -224,29 +236,36 @@ function displayReports(reports) {
     tableBody.innerHTML = '';
 
     if (reports.length === 0) {
+        currentPage = 1;
         tableBody.innerHTML = `
             <tr>
-                <td>
+                <td colspan="7">
                     No reports found matching your criteria.
                 </td>
             </tr>
         `;
+        renderPaginationControls(0);
         return;
     }
 
-    reports.forEach(report => {
+    const totalPages = Math.ceil(reports.length / PAGE_SIZE);
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    const pageReports = reports.slice(startIndex, startIndex + PAGE_SIZE);
+
+    pageReports.forEach(report => {
         const tr = document.createElement('tr');
         const formattedDate = formatTimestamp(report.createdAt);
 
-        const typeClass = (report.detectionType || 'incident').toLowerCase().replace(/\s+/g, '-');
-        const severityClass = (report.severity || 'low').toLowerCase();
-        const statusClass = (report.status || 'open').toLowerCase();
+        const severityClass = (report.severity || 'N/A').toLowerCase();
+        const statusClass = (report.status || 'N/A').toLowerCase();
 
         tr.innerHTML = `
-            <td>${report.reportId || report.id}</td>
-            <td><span class="type-badge ${typeClass}">${report.detectionType || 'N/A'}</span></td>
-            <td>${report.camId || 'N/A'}</td>
-            <td>${report.location || 'N/A'}</td>
+            <td>${report.id || 'N/A'}</td>
+            <td>${report.cameraId || 'N/A'}</td>
+            <td>${report.locationNode || 'N/A'}</td>
             <td><span class="severity-badge ${severityClass}">${report.severity || 'N/A'}</span></td>
             <td>${formattedDate}</td>
             <td><span class="status-badge ${statusClass}">${report.status || 'N/A'}</span></td>
@@ -255,11 +274,49 @@ function displayReports(reports) {
         tableBody.appendChild(tr);
     });
 
-    document.querySelectorAll('.view-btn').forEach(button => {
-        button.addEventListener('click', async (event) => {
+    tableBody.querySelectorAll('.view-btn').forEach(button => {
+        button.addEventListener('click', (event) => {
             const reportId = event.target.getAttribute('data-id');
             openReportModal(reportId);
         });
+    });
+
+    renderPaginationControls(reports.length);
+}
+
+function renderPaginationControls(totalItems) {
+    if (!paginationContainer) return;
+
+    if (totalItems <= PAGE_SIZE) {
+        paginationContainer.innerHTML = '';
+        return;
+    }
+
+    const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+    const startItem = (currentPage - 1) * PAGE_SIZE + 1;
+    const endItem = Math.min(currentPage * PAGE_SIZE, totalItems);
+
+    paginationContainer.innerHTML = `
+        <span class="pagination-info">Showing ${startItem}–${endItem} of ${totalItems}</span>
+        <div class="pagination-buttons">
+            <button type="button" class="export-btn light" id="prev-page-btn" ${currentPage === 1 ? 'disabled' : ''}>Previous</button>
+            <span class="pagination-page">Page ${currentPage} of ${totalPages}</span>
+            <button type="button" class="export-btn light" id="next-page-btn" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+        </div>
+    `;
+
+    document.getElementById('prev-page-btn')?.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage -= 1;
+            displayReports(currentlyDisplayedReports);
+        }
+    });
+
+    document.getElementById('next-page-btn')?.addEventListener('click', () => {
+        if (currentPage < totalPages) {
+            currentPage += 1;
+            displayReports(currentlyDisplayedReports);
+        }
     });
 }
 
@@ -269,20 +326,19 @@ function openReportModal(reportId) {
 
     const modal = document.getElementById('report-modal');
     const formattedDate = formatTimestamp(report.createdAt);
-    const severityClass = (report.severity || 'low').toLowerCase();
-    const statusClass = (report.status || 'open').toLowerCase();
+    const severityClass = (report.severity || 'N/A').toLowerCase();
+    const statusClass = (report.status || 'N/A').toLowerCase();
 
     modal.innerHTML = `
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Report Details</h3>
+        <h3>Incident Details</h3>
         <button class="close-btn" data-action="close-modal" aria-label="Close modal">&times;</button>
       </div>
       <div class="modal-body">
-        <p><strong>Report ID:</strong> <span>${report.reportId || report.id}</span></p>
-        <p><strong>Type:</strong> <span>${report.detectionType || 'N/A'}</span></p>
-        <p><strong>Location:</strong> <span>${report.location || 'N/A'}</span></p>
-        <p><strong>Camera ID:</strong> <span>${report.camId || 'N/A'}</span></p>
+        <p><strong>Incident ID:</strong> <span>${report.id || 'N/A'}</span></p>
+        <p><strong>Location:</strong> <span>${report.locationNode || 'N/A'}</span></p>
+        <p><strong>Camera ID:</strong> <span>${report.cameraId || 'N/A'}</span></p>
         <p><strong>Severity:</strong> <span class="severity-badge ${severityClass}">${report.severity || 'N/A'}</span></p>
         <p><strong>Status:</strong> <span class="status-badge ${statusClass}">${report.status || 'N/A'}</span></p>
         <p><strong>Timestamp:</strong> <span>${formattedDate}</span></p>
@@ -418,8 +474,8 @@ function renderCameraActivity(reports, cameras) {
 
     const cameraCounts = {};
     reports.forEach(r => {
-        if (r.camId) {
-            cameraCounts[r.camId] = (cameraCounts[r.camId] || 0) + 1;
+        if (r.cameraId) {
+            cameraCounts[r.cameraId] = (cameraCounts[r.cameraId] || 0) + 1;
         }
     });
 
@@ -735,7 +791,8 @@ function getChartsExportCanvas() {
 
         const camCounts = {};
         reports.forEach(r => {
-            if (r.camId) camCounts[r.camId] = (camCounts[r.camId] || 0) + 1;
+            const camId = r.cameraId || r.camId;
+            if (camId) camCounts[camId] = (camCounts[camId] || 0) + 1;
         });
 
         const totalReports = reports.length || 1;
@@ -772,10 +829,9 @@ function getChartsExportCanvas() {
 
 function prepareExportData() {
     return currentlyDisplayedReports.map(r => ({
-        "Report ID": r.reportId || r.id,
-        "Type": r.detectionType || 'N/A',
-        "Camera ID": r.camId || 'N/A',
-        "Location": r.location || 'N/A',
+        "Incident ID": r.id,
+        "Camera ID": r.cameraId || r.camId || 'N/A',
+        "Location": r.locationNode || r.location || 'N/A',
         "Severity": r.severity || 'N/A',
         "Timestamp": formatTimestamp(r.createdAt),
         "Status": r.status || 'N/A'
@@ -818,8 +874,7 @@ async function exportToExcel(options) {
     if (options.includeTable) {
         const rawRows = prepareExportData();
         const cleanRows = (rawRows.length ? rawRows : [{ Info: "No reports match current filters" }]).map(r => ({
-            "Report ID": String(r["Report ID"] ?? "N/A"),
-            "Type": String(r["Type"] ?? "N/A"),
+            "Incident ID": String(r["Incident ID"] ?? "N/A"),
             "Camera ID": String(r["Camera ID"] ?? "N/A"),
             "Location": String(r["Location"] ?? "N/A"),
             "Severity": String(r["Severity"] ?? "N/A"),
@@ -888,7 +943,8 @@ async function exportToExcel(options) {
         // 4. Camera Activity
         const camCounts = {};
         sourceReports.forEach(r => {
-            if (r.camId) camCounts[r.camId] = (camCounts[r.camId] || 0) + 1;
+            const camId = r.cameraId || r.camId;
+            if (camId) camCounts[camId] = (camCounts[camId] || 0) + 1;
         });
         const total = sourceReports.length || 1;
         const activeCams = (allCameras || []).map(c => c.camId || c.id).filter(Boolean);
@@ -965,10 +1021,9 @@ async function exportToPDF(options) {
         pdf.setFontSize(11);
         pdf.text("Incident & Detection Records", 14, cursorY);
 
-        const headers = [["Report ID", "Type", "Camera ID", "Location", "Severity", "Timestamp", "Status"]];
+        const headers = [["Incident ID", "Camera ID", "Location", "Severity", "Timestamp", "Status"]];
         const bodyRows = rowsData.map(r => [
-            r["Report ID"],
-            r["Type"],
+            r["Incident ID"],
             r["Camera ID"],
             r["Location"],
             r["Severity"],
