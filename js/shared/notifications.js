@@ -2,10 +2,32 @@ import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-let unsubscribeReports = null;
+let unsubscribers = [];
 let notificationsInitialized = false;
+let activeShell = null;
+let activeUid = null;
+let timeRefreshTimer = null;
+
+const sourceAlerts = new Map();
+const sourceErrors = new Set();
+const readAlerts = new Map();
+const READ_STORAGE_PREFIX = "riversight:read-notifications:";
+const READ_RETENTION_DAYS = 30;
+
+// Admin and Monitoring Personnel are separate user pools with separate workflows.
+// Admin gets incident/detection oversight only; cleanup verification and dispatched
+// LGU notices stay in the monitoring feed and never link into/over the admin area.
+const MONITORING_SOURCES = ["reports", "detections", "incidents", "cleanup_requests", "notifications"];
+const ADMIN_SOURCES = ["reports", "detections", "incidents"];
+
+function getAlertSources() {
+  return isAdminPage() ? ADMIN_SOURCES : MONITORING_SOURCES;
+}
 
 const HIDDEN_STATUSES = new Set(["resolved", "closed", "completed", "cleaned", "dismissed"]);
+const HIDDEN_NOTIFICATION_STATUSES = new Set(["read", "resolved", "closed", "dismissed"]);
+const SOURCE_PRIORITY = { reports: 0, incidents: 1, detections: 2 };
+const MAX_DROPDOWN_ITEMS = 5;
 
 const LOCATION_CODE_LABELS = {
   "PH-MNL-QC": "Quezon City",
@@ -19,22 +41,25 @@ function normalizeStatus(value) {
   return String(value || "").trim().toLowerCase();
 }
 
-function parseReportDate(report) {
-  const candidates = [report.timestamp, report.dateText, report.evaluatedAt, report.createdAt];
-  for (const value of candidates) {
-    if (!value) continue;
-    if (typeof value.toDate === "function") {
-      const date = value.toDate();
-      if (!Number.isNaN(date.getTime())) return date;
-    }
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isNaN(date.getTime())) return date;
+function parseDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === "function") {
+    const date = value.toDate();
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function pickDate(...values) {
+  for (const value of values) {
+    const date = parseDate(value);
+    if (date) return date;
   }
   return null;
 }
 
-function formatNotificationTime(report) {
-  const date = parseReportDate(report);
+function formatNotificationTime(date) {
   if (!date) return "Time unavailable";
 
   const diffMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
@@ -101,7 +126,7 @@ function formatLocation(report) {
   const text = String(raw || "").trim();
   if (text) return LOCATION_CODE_LABELS[text.toUpperCase()] || text;
 
-  const cameraId = String(report.cameraId || "").trim();
+  const cameraId = String(report.cameraId || report.camId || "").trim();
   return cameraId ? `Camera ${cameraId}` : "Unknown location";
 }
 
@@ -112,10 +137,160 @@ function formatReference(report) {
   return docId ? `Report #${docId.slice(0, 8)}` : "";
 }
 
-function getDestination() {
-  return window.location.pathname.includes("/lib/admin/")
-    ? "./Admin-Reports.html"
-    : "./Incident-Reports.html";
+function isAdminPage() {
+  return window.location.pathname.includes("/lib/admin/");
+}
+
+function getReportsListPage() {
+  return isAdminPage() ? "./Admin-Reports.html" : "./Incident-Reports.html";
+}
+
+function withParam(base, key, value) {
+  const clean = String(value || "").trim();
+  return clean ? `${base}?${key}=${encodeURIComponent(clean)}` : base;
+}
+
+// Deep-link to the exact report so the notification opens its details,
+// not just the generic reports/console landing page.
+function getReportDestination(id) {
+  const base = isAdminPage() ? "./Admin-Reports.html" : "./Incident-Evaluation.html";
+  return withParam(base, "id", id);
+}
+
+function normalizeAlert(source, docSnap) {
+  const data = docSnap.data() || {};
+  const id = docSnap.id;
+  const base = { source, id, key: `${source}:${id}` };
+
+  if (source === "cleanup_requests") {
+    if (isAdminPage()) return null;
+    const status = normalizeStatus(data.status);
+    const unsuccessful = status === "verified" && normalizeStatus(data.cleanupOutcome) === "unsuccessful";
+    const isActive = ["pending_acknowledgment", "acknowledged"].includes(status) || unsuccessful;
+    if (!isActive) return null;
+
+    const severity = unsuccessful
+      ? { label: "Critical", className: "critical" }
+      : status === "pending_acknowledgment"
+        ? { label: "Action", className: "warning" }
+        : { label: "Pending", className: "info" };
+
+    return {
+      ...base,
+      title: unsuccessful
+        ? "Cleanup verification failed"
+        : status === "acknowledged" ? "Cleanup awaiting verification" : "Cleanup requested",
+      severity,
+      moduleLabel: "Cleanup",
+      location: formatLocation(data),
+      reference: `Request #${id.slice(0, 8)}`,
+      date: pickDate(data.requestedAt, data.createdAt),
+      url: withParam("./Waste-Management.html", "cameraId", data.cameraId || data.cameraDocId),
+    };
+  }
+
+  if (source === "notifications") {
+    const status = normalizeStatus(data.status);
+    if (HIDDEN_NOTIFICATION_STATUSES.has(status)) return null;
+    const isEscalation = normalizeStatus(data.type).includes("escalation");
+    const location = formatLocation(data);
+
+    return {
+      ...base,
+      title: humanizeWords(data.title) || (isEscalation ? "LGU alert dispatched" : "New alert"),
+      severity: isEscalation
+        ? { label: "Escalated", className: "critical" }
+        : { label: "Alert", className: "info" },
+      moduleLabel: isEscalation ? "LGU Alert" : "Alert",
+      location: location === "Unknown location" ? "" : location,
+      reference: data.detectionId ? `Ref ${String(data.detectionId).slice(0, 8)}` : "",
+      message: String(data.message || "").trim(),
+      date: pickDate(data.createdAt, data.timestamp),
+      url: getReportDestination(data.detectionId),
+    };
+  }
+
+  // reports, incidents, detections
+  const status = normalizeStatus(data.status);
+  if (HIDDEN_STATUSES.has(status) || normalizeStatus(data.protocolAction) === "dismiss_false_positive") return null;
+
+  const caseKey = String(data.detectionId || data.reportId || id);
+  const reference = source === "detections"
+    ? String(data.detectionId || `DET-${id.slice(0, 8)}`)
+    : formatReference({ ...data, id });
+
+  return {
+    ...base,
+    title: buildNotificationTitle(data),
+    severity: normalizeSeverity(data.severity),
+    moduleLabel: source === "detections" ? "Detection" : source === "incidents" ? "Incident" : "Report",
+    location: formatLocation(data),
+    reference,
+    date: pickDate(data.timestamp, data.dateText, data.evaluatedAt, data.createdAt, data.updatedAt),
+    caseKey,
+    url: getReportDestination(id),
+  };
+}
+
+// Read state is per user and stored locally; dedupe by case so an alert stays read
+// even if the same incident is later represented by a different source document.
+function withReadKey(alert) {
+  return { ...alert, readKey: alert.caseKey ? `case:${alert.caseKey}` : alert.key };
+}
+
+function loadReadAlerts(uid) {
+  readAlerts.clear();
+  try {
+    const raw = localStorage.getItem(`${READ_STORAGE_PREFIX}${uid}`);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const cutoff = Date.now() - READ_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    Object.entries(parsed).forEach(([key, timestamp]) => {
+      if (typeof timestamp === "number" && timestamp >= cutoff) readAlerts.set(key, timestamp);
+    });
+  } catch {
+    // Storage may be unavailable in restricted browser modes.
+  }
+}
+
+function saveReadAlerts() {
+  if (!activeUid) return;
+  try {
+    localStorage.setItem(`${READ_STORAGE_PREFIX}${activeUid}`, JSON.stringify(Object.fromEntries(readAlerts)));
+  } catch {
+    // Storage may be unavailable in restricted browser modes.
+  }
+}
+
+function markAlertRead(alert) {
+  if (!alert?.readKey) return;
+  readAlerts.set(alert.readKey, Date.now());
+  saveReadAlerts();
+}
+
+function collectAlerts() {
+  const byCase = new Map();
+  const standalone = [];
+
+  getAlertSources().forEach((source) => {
+    (sourceAlerts.get(source) || []).forEach((alert) => {
+      if (!alert.caseKey) {
+        standalone.push(withReadKey(alert));
+        return;
+      }
+      const existing = byCase.get(alert.caseKey);
+      if (!existing || SOURCE_PRIORITY[source] < SOURCE_PRIORITY[existing.source]) {
+        byCase.set(alert.caseKey, withReadKey(alert));
+      }
+    });
+  });
+
+  return [...byCase.values(), ...standalone].sort((left, right) =>
+    (right.date?.getTime() ?? -Infinity) - (left.date?.getTime() ?? -Infinity)
+  );
+}
+
+function getUnreadAlerts() {
+  return collectAlerts().filter((alert) => !readAlerts.has(alert.readKey));
 }
 
 function createElement(tag, className, text) {
@@ -165,7 +340,7 @@ function ensureNotificationShell() {
   );
   dropdown.setAttribute("role", "menu");
   dropdown.setAttribute("aria-label", "Recent notifications");
-  dropdown.querySelector(".notification-dropdown-footer").href = getDestination();
+  dropdown.querySelector(".notification-dropdown-footer").href = getReportsListPage();
 
   const badge = toggle.querySelector("[data-notification-badge], .badge") || (() => {
     const created = createElement("span", "badge");
@@ -200,74 +375,113 @@ function renderEmpty(body, message) {
   body.replaceChildren(createElement("div", "notification-empty", message));
 }
 
-function renderReports(shell, reports) {
-  const activeReports = reports
-    .filter((report) => !HIDDEN_STATUSES.has(normalizeStatus(report.status)))
-    .sort((left, right) => {
-      const leftDate = parseReportDate(left)?.getTime() ?? -Infinity;
-      const rightDate = parseReportDate(right)?.getTime() ?? -Infinity;
-      return rightDate - leftDate;
-    });
+function updateBadge(shell, count) {
+  const hasAlerts = count > 0;
+  const allSourcesFailed = sourceErrors.size >= getAlertSources().length;
 
-  const hasReports = activeReports.length > 0;
-  shell.badge.textContent = activeReports.length > 99 ? "99+" : String(activeReports.length);
-  shell.badge.style.display = hasReports ? "inline-flex" : "none";
+  shell.badge.textContent = count > 99 ? "99+" : String(count);
+  shell.badge.style.display = hasAlerts ? "inline-flex" : "none";
   shell.toggle.setAttribute(
     "aria-label",
-    hasReports ? `Notifications (${activeReports.length} active)` : "Notifications",
+    hasAlerts ? `Notifications (${count} active)` : "Notifications",
   );
-  shell.headerCount.textContent = hasReports ? `${activeReports.length} active` : "All clear";
+  shell.headerCount.textContent = hasAlerts
+    ? `${count} active`
+    : allSourcesFailed ? "Unavailable" : "All clear";
+}
 
-  if (!hasReports) {
-    renderEmpty(shell.body, "You're all caught up. No active notifications right now.");
+function renderAlerts(shell) {
+  const alerts = getUnreadAlerts();
+  const allSourcesFailed = sourceErrors.size >= getAlertSources().length;
+  updateBadge(shell, alerts.length);
+
+  if (allSourcesFailed) {
+    renderEmpty(shell.body, "We couldn't load your notifications. Please try again later.");
+    return;
+  }
+
+  if (alerts.length === 0) {
+    renderEmpty(
+      shell.body,
+      sourceErrors.size
+        ? "You're all caught up. Some alert feeds are temporarily unavailable."
+        : "You're all caught up. No active notifications right now.",
+    );
     return;
   }
 
   shell.body.replaceChildren();
-  activeReports.slice(0, 5).forEach((report) => {
-    const severity = normalizeSeverity(report.severity);
-    const titleText = buildNotificationTitle(report);
-    const locationText = formatLocation(report);
-    const reference = formatReference(report);
-    const timeText = formatNotificationTime(report);
-
+  alerts.slice(0, MAX_DROPDOWN_ITEMS).forEach((alert) => {
+    const timeText = formatNotificationTime(alert.date);
     const link = createElement("a", "notification-item");
-    link.href = getDestination();
+    link.href = alert.url;
     link.setAttribute("role", "menuitem");
-    link.setAttribute("aria-label", `${severity.label} alert: ${titleText} at ${locationText}, ${timeText}`);
+    link.addEventListener("click", () => {
+      markAlertRead(alert);
+      updateBadge(shell, getUnreadAlerts().length);
+      // Re-render on the next tick so the clicked link isn't detached mid-navigation.
+      setTimeout(() => renderAlerts(shell), 0);
+    });
+    link.setAttribute("aria-label", `${alert.severity.label} alert from ${alert.moduleLabel}: ${alert.title}, ${timeText}`);
 
     const meta = createElement("div", "notification-item-header");
     meta.append(
-      createElement("span", `notification-severity ${severity.className}`, severity.label),
+      createElement("span", `notification-severity ${alert.severity.className}`, alert.severity.label),
       createElement("span", "notification-time", timeText),
     );
 
-    const title = createElement("div", "notification-item-title", titleText);
-    title.title = titleText;
+    const title = createElement("div", "notification-item-title", alert.title);
+    title.title = alert.title;
 
     const description = createElement("div", "notification-description");
-    description.append(createElement("span", "notification-location", locationText));
-    if (reference) {
+    description.append(createElement("span", "notification-source", alert.moduleLabel));
+    if (alert.location && alert.location !== "Unknown location") {
       description.append(
         createElement("span", "notification-separator", "•"),
-        createElement("span", "notification-ref", reference),
+        createElement("span", "notification-location", alert.location),
+      );
+    }
+    if (alert.reference) {
+      description.append(
+        createElement("span", "notification-separator", "•"),
+        createElement("span", "notification-ref", alert.reference),
       );
     }
 
     link.append(meta, title, description);
+    if (alert.message) {
+      link.append(createElement("div", "notification-message", alert.message));
+    }
     shell.body.appendChild(link);
   });
 }
 
+function unsubscribeSources() {
+  unsubscribers.forEach((stop) => stop());
+  unsubscribers = [];
+  sourceAlerts.clear();
+  sourceErrors.clear();
+}
+
 function subscribe(shell) {
-  if (unsubscribeReports) unsubscribeReports();
-  unsubscribeReports = onSnapshot(collection(db, "reports"), (snapshot) => {
-    renderReports(shell, snapshot.docs.map((reportDoc) => ({ id: reportDoc.id, ...reportDoc.data() })));
-  }, (error) => {
-    console.error("Unable to load notifications.", error);
-    shell.badge.style.display = "none";
-    shell.headerCount.textContent = "Unavailable";
-    renderEmpty(shell.body, "We couldn't load your notifications. Please try again later.");
+  unsubscribeSources();
+  activeShell = shell;
+
+  getAlertSources().forEach((source) => {
+    const stop = onSnapshot(collection(db, source), (snapshot) => {
+      sourceErrors.delete(source);
+      sourceAlerts.set(
+        source,
+        snapshot.docs.map((docSnap) => normalizeAlert(source, docSnap)).filter(Boolean),
+      );
+      renderAlerts(shell);
+    }, (error) => {
+      console.error(`Unable to load ${source} notifications.`, error);
+      sourceErrors.add(source);
+      sourceAlerts.set(source, []);
+      renderAlerts(shell);
+    });
+    unsubscribers.push(stop);
   });
 }
 
@@ -305,13 +519,21 @@ export function initNotifications() {
     profileToggle.addEventListener("click", close);
   });
 
+  // Keep relative labels ("5 min ago") accurate even when no new snapshots arrive.
+  timeRefreshTimer = setInterval(() => {
+    if (activeShell) renderAlerts(activeShell);
+  }, 60000);
+
   onAuthStateChanged(auth, (user) => {
-    if (unsubscribeReports) {
-      unsubscribeReports();
-      unsubscribeReports = null;
-    }
-    if (user) subscribe(shell);
-    else {
+    if (user) {
+      activeUid = user.uid;
+      loadReadAlerts(user.uid);
+      subscribe(shell);
+    } else {
+      unsubscribeSources();
+      activeShell = null;
+      activeUid = null;
+      readAlerts.clear();
       shell.badge.style.display = "none";
       shell.headerCount.textContent = "Signed out";
       renderEmpty(shell.body, "Sign in to view your notifications.");

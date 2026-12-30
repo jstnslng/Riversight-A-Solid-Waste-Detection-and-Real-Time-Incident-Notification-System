@@ -2,6 +2,7 @@ import { auth, db as sharedDb } from "../shared/firebase-config.js";
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
   deleteDoc,
   serverTimestamp,
@@ -29,24 +30,54 @@ document.addEventListener("DOMContentLoaded", () => {
 // 1. Fail-Safe Active Console Stream
 async function initActiveConsoleStream() {
   const reportsRef = collection(db, "reports");
+  const requestedId = new URLSearchParams(window.location.search).get("id");
+  let pinnedExternalReport = false;
+  let externalLookupDone = false;
 
-  onSnapshot(reportsRef, (snapshot) => {
-    if (!snapshot.empty) {
-      const docSnap = snapshot.docs[0];
+  const pickReport = (snapshot) => {
+    if (snapshot.empty) return null;
+    if (!requestedId) return snapshot.docs[0];
+    return snapshot.docs.find((docSnap) => {
+      const data = docSnap.data() || {};
+      return docSnap.id === requestedId || data.reportId === requestedId || data.detectionId === requestedId;
+    }) || null;
+  };
+
+  // Alerts can originate from `incidents` or `detections`, not just `reports`.
+  const loadRequestedFromOtherCollections = async () => {
+    if (!requestedId || externalLookupDone) return;
+    externalLookupDone = true;
+    for (const collectionName of ["incidents", "detections"]) {
+      try {
+        const snap = await getDoc(doc(db, collectionName, requestedId));
+        if (snap.exists()) {
+          pinnedExternalReport = true;
+          setActiveIncident(snap.id, snap.data());
+          return;
+        }
+      } catch (lookupErr) {
+        console.warn(`Could not open linked ${collectionName} record:`, lookupErr);
+      }
+    }
+  };
+
+  const applyReport = async (docSnap) => {
+    if (docSnap) {
+      pinnedExternalReport = false;
       setActiveIncident(docSnap.id, docSnap.data());
     } else {
-      renderEmptyConsoleState();
+      await loadRequestedFromOtherCollections();
+      if (!pinnedExternalReport) renderEmptyConsoleState();
     }
+  };
+
+  onSnapshot(reportsRef, (snapshot) => {
+    applyReport(pickReport(snapshot));
   }, async (error) => {
     console.warn("Real-time stream notice, attempting direct fetch:", error.message);
     try {
       const snap = await getDocs(reportsRef);
-      if (!snap.empty) {
-        const docSnap = snap.docs[0];
-        setActiveIncident(docSnap.id, docSnap.data());
-      } else {
-        renderEmptyConsoleState();
-      }
+      await applyReport(pickReport(snap));
     } catch (fetchErr) {
       console.error("Direct fetch failed:", fetchErr);
       renderEmptyConsoleState();

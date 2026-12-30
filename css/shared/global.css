@@ -733,6 +733,21 @@ body.profile-pending .user-role {
   color: #cbd5e1;
 }
 
+.notification-source {
+  font-weight: 700;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.notification-message {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .notification-dropdown-footer {
   display: block;
   padding: 10px;

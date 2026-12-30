@@ -1,33 +1,8 @@
-import { db } from "./firebase-config.js";
-import { collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { initNotifications } from "./notifications.js";
 
+// Unified real-time notifications (all alert modules) are owned by notifications.js.
+// Keep this entry point as a compatibility delegate so the badge and dropdown
+// never race against separate listeners.
 document.addEventListener("DOMContentLoaded", () => {
-  initRealtimeNotifications();
+  initNotifications();
 });
-
-export function initRealtimeNotifications() {
-  const badgeElems = document.querySelectorAll("[data-notification-badge]");
-  if (badgeElems.length === 0) return;
-
-  // Real-time query for unread notifications
-  const q = query(
-    collection(db, "notifications"),
-    where("status", "==", "unread")
-  );
-
-  onSnapshot(q, (snapshot) => {
-    const unreadCount = snapshot.size;
-
-    badgeElems.forEach((badge) => {
-      if (unreadCount > 0) {
-        badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
-        badge.style.display = "inline-flex";
-      } else {
-        badge.textContent = "";
-        badge.style.display = "none";
-      }
-    });
-  }, (error) => {
-    console.error("Error streaming notification counts:", error);
-  });
-}

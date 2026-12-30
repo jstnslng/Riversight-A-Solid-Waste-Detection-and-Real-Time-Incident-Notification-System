@@ -225,11 +225,37 @@ function updateStats() {
     if (resolvedIncidentsOutput) resolvedIncidentsOutput.textContent = resolvedIncidents.toLocaleString();
 }
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
     if (!user) return;
-    fetchIncidentStats();
+    await fetchIncidentStats();
     fetchCameraStats();
+    openReportFromQuery();
 });
+
+async function openReportFromQuery() {
+    const reportId = new URLSearchParams(window.location.search).get("id");
+    if (!reportId) return;
+
+    const match = allReports.find((r) => r.id === reportId || r.reportId === reportId);
+    if (match) {
+        openReportModal(match);
+        return;
+    }
+
+    // Unified notifications stream several collections, while this page lists `incidents`.
+    // Look up the requested record directly so deep links always resolve.
+    try {
+        for (const collectionName of ["reports", "incidents", "detections"]) {
+            const snap = await getDoc(doc(db, collectionName, reportId));
+            if (snap.exists()) {
+                openReportModal({ id: snap.id, ...snap.data() });
+                return;
+            }
+        }
+    } catch (error) {
+        console.warn("Could not open linked report details:", error);
+    }
+}
 
 function displayReports(reports) {
     currentlyDisplayedReports = reports;
@@ -320,14 +346,30 @@ function renderPaginationControls(totalItems) {
     });
 }
 
-function openReportModal(reportId) {
-    const report = allReports.find((r) => (r.reportId || r.id) === reportId);
+function escapeHtml(value) {
+    return String(value ?? 'N/A').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    }[char]));
+}
+
+function openReportModal(reportOrId) {
+    const report = reportOrId && typeof reportOrId === 'object'
+        ? reportOrId
+        : allReports.find((r) => r.id === reportOrId || r.reportId === reportOrId);
     if (!report) return;
 
     const modal = document.getElementById('report-modal');
-    const formattedDate = formatTimestamp(report.createdAt);
-    const severityClass = (report.severity || 'N/A').toLowerCase();
-    const statusClass = (report.status || 'N/A').toLowerCase();
+    if (!modal) return;
+
+    const formattedDate = formatTimestamp(report.createdAt || report.timestamp);
+    const severityClass = escapeHtml((report.severity || 'N/A').toLowerCase());
+    const statusClass = escapeHtml((report.status || 'N/A').toLowerCase());
+    const location = report.locationNode || report.location || 'N/A';
+    const detectionType = report.detectionType || report.materialType || 'N/A';
 
     modal.innerHTML = `
     <div class="modal-content">
@@ -336,12 +378,13 @@ function openReportModal(reportId) {
         <button class="close-btn" data-action="close-modal" aria-label="Close modal">&times;</button>
       </div>
       <div class="modal-body">
-        <p><strong>Incident ID:</strong> <span>${report.id || 'N/A'}</span></p>
-        <p><strong>Location:</strong> <span>${report.locationNode || 'N/A'}</span></p>
-        <p><strong>Camera ID:</strong> <span>${report.cameraId || 'N/A'}</span></p>
-        <p><strong>Severity:</strong> <span class="severity-badge ${severityClass}">${report.severity || 'N/A'}</span></p>
-        <p><strong>Status:</strong> <span class="status-badge ${statusClass}">${report.status || 'N/A'}</span></p>
-        <p><strong>Timestamp:</strong> <span>${formattedDate}</span></p>
+        <p><strong>Incident ID:</strong> <span>${escapeHtml(report.reportId || report.id)}</span></p>
+        <p><strong>Detection Type:</strong> <span>${escapeHtml(detectionType)}</span></p>
+        <p><strong>Location:</strong> <span>${escapeHtml(location)}</span></p>
+        <p><strong>Camera ID:</strong> <span>${escapeHtml(report.cameraId || report.camId)}</span></p>
+        <p><strong>Severity:</strong> <span class="severity-badge ${severityClass}">${escapeHtml(report.severity)}</span></p>
+        <p><strong>Status:</strong> <span class="status-badge ${statusClass}">${escapeHtml(report.status)}</span></p>
+        <p><strong>Timestamp:</strong> <span>${escapeHtml(formattedDate)}</span></p>
       </div>
       <div class="modal-footer">
         <button class="export-btn light" data-action="close-modal">Close</button>
