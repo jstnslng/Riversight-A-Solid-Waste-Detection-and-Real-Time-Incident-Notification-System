@@ -186,22 +186,22 @@ async function handleProtocolAction(detectionId, detectionData, action) {
     };
 
     const actionTitleMap = {
-      dismiss_false_positive: "False Positive Dismissed",
-      flag_for_review: "Flagged for Review",
+      dismiss_false_positive: "No Waste Confirmed",
+      flag_for_review: "Verification Requested",
       escalate_to_lgu: "QC Waste Management"
     };
 
     const displayReportId = detectionData.reportId || detectionId.substring(0, 8);
 
     const actionDescMap = {
-      dismiss_false_positive: `Incident ${displayReportId} marked as false positive. Stepper reset.`,
-      flag_for_review: `Incident ${displayReportId} sent to manual review queue.`,
-      escalate_to_lgu: `Emergency notification regarding incident ${displayReportId}. Response acknowledged.`
+      dismiss_false_positive: `Detection ${displayReportId} marked as no waste and cleared from the active queue.`,
+      flag_for_review: `Detection ${displayReportId} sent for verification by the monitoring team.`,
+      escalate_to_lgu: `Cleanup alert for incident ${displayReportId} dispatched to QC Waste Management.`
     };
 
     const actionTagMap = {
-      dismiss_false_positive: "DISMISSED",
-      flag_for_review: "FLAGGED",
+      dismiss_false_positive: "CLEARED",
+      flag_for_review: "VERIFY",
       escalate_to_lgu: "SENT"
     };
 
@@ -230,8 +230,8 @@ async function handleProtocolAction(detectionId, detectionData, action) {
         const notifRef = doc(collection(db, "notifications"));
         await setDoc(notifRef, {
           type: "cleanup_escalation",
-          title: "LGU Alert Dispatched",
-          message: `Incident ${displayReportId} escalated to QC Waste Management.`,
+          title: "LGU Notification Sent",
+          message: `Cleanup alert for incident ${displayReportId} sent to QC Waste Management.`,
           detectionId: detectionId,
           recipient: "QC Waste Management",
           status: "unread",
@@ -492,9 +492,9 @@ function formatFullDate(timestamp) {
 
 function showToastForAction(action, reportId) {
   const messages = {
-    dismiss_false_positive: { type: "success", title: "Marked as False Positive", desc: `Detection ${reportId} has been dismissed.` },
-    flag_for_review: { type: "warning", title: "Flagged for Review", desc: `Detection ${reportId} sent to manual review queue.` },
-    escalate_to_lgu: { type: "error", title: "Escalated to LGU", desc: `Alert dispatched to QC Waste Management for ${reportId}.` }
+    dismiss_false_positive: { type: "success", title: "Marked as No Waste", desc: `Detection ${reportId} cleared from the active queue.` },
+    flag_for_review: { type: "warning", title: "Sent for Verification", desc: `Detection ${reportId} queued for monitoring verification.` },
+    escalate_to_lgu: { type: "error", title: "LGU Notified", desc: `Cleanup alert sent to QC Waste Management for ${reportId}.` }
   };
   showToast(messages[action] || { type: "success", title: "Action Applied", desc: `Updated ${reportId}` });
 }
