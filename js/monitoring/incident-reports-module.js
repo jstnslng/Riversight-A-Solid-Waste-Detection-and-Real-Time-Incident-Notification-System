@@ -141,7 +141,14 @@ function toRow(docSnap, source) {
     location: d.location || d.locationNode || d.cameraId || "PH-MNL-QC",
     type: d.detectionType || d.materialType || (source === "detection" ? "Waste Detection" : "Camera Detection"),
     severity: normSeverity(d.severity),
-    status
+    status,
+    details: {
+      cameraId: d.cameraId || d.camId || "N/A",
+      confidence: d.confidenceScore != null
+        ? `${d.confidenceScore}%`
+        : d.confidence != null ? `${Math.round(d.confidence * 100)}%` : "N/A",
+      wasteVolume: d.wasteVolumeKg != null ? `${d.wasteVolumeKg} kg` : "Not measured"
+    }
   };
 }
 
@@ -382,9 +389,82 @@ function renderTable(rows) {
         <td>${esc(r.type)}</td>
         <td><span class="badge severity-${r.severity.toLowerCase()}">${esc(r.severity)}</span></td>
         <td><span class="badge status-${esc(statusClass)}">${esc(r.status)}</span></td>
-        <td></td>
+        <td class="action-cell"><button class="view-btn" type="button" data-view-id="${esc(r.docId)}" data-view-source="${esc(r.source)}">View</button></td>
       </tr>`;
   }).join("");
+
+  tableBody.querySelectorAll(".view-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      const row = buildRows().find((item) =>
+        item.docId === button.dataset.viewId && item.source === button.dataset.viewSource
+      );
+      if (row) openReportModal(row);
+    });
+  });
+}
+
+function openReportModal(row) {
+  const modal = document.getElementById("report-modal");
+  if (!modal) return;
+
+  const detail = (key, value) => {
+    const elem = modal.querySelector(`[data-detail="${key}"]`);
+    if (elem) elem.textContent = String(value ?? "N/A");
+  };
+
+  detail("id", row.label);
+  detail("source", row.source === "incident" ? "Incident" : row.source === "detection" ? "Detection" : "Report");
+  detail("type", row.type);
+  detail("location", row.location);
+  detail("camera", row.details?.cameraId || "N/A");
+  detail("confidence", row.details?.confidence || "N/A");
+  detail("volume", row.details?.wasteVolume || "Not measured");
+  detail("timestamp", row.date
+    ? row.date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "N/A");
+
+  const severityElem = modal.querySelector('[data-detail="severity"]');
+  if (severityElem) {
+    severityElem.className = `severity-pill ${row.severity.toLowerCase()}`;
+    severityElem.textContent = row.severity;
+  }
+
+  const statusElem = modal.querySelector('[data-detail="status"]');
+  if (statusElem) {
+    const statusClass = (STATUS_CLASS[row.status] || row.status.toLowerCase()).replace(/\s+/g, "-");
+    statusElem.className = `status-text ${statusClass === "resolved" ? "green" : statusClass === "evaluated" ? "gray" : "blue"}`;
+    statusElem.textContent = row.status;
+  }
+
+  modal.style.display = "flex";
+}
+
+function closeReportModal() {
+  const modal = document.getElementById("report-modal");
+  if (modal) modal.style.display = "none";
+}
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest('[data-action="close-modal"]') || event.target.id === "report-modal") {
+    closeReportModal();
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeReportModal();
+});
+
+let queryDetailOpened = false;
+
+function openReportFromQuery() {
+  if (queryDetailOpened) return;
+  const requestedId = new URLSearchParams(window.location.search).get("id");
+  if (!requestedId) return;
+  const match = buildRows().find((row) => row.docId === requestedId || row.label === requestedId);
+  if (match) {
+    queryDetailOpened = true;
+    openReportModal(match);
+  }
 }
 
 function renderAll() {
@@ -394,6 +474,7 @@ function renderAll() {
   renderTrends(rows);
   renderDonut(rows);
   renderTable(rows);
+  openReportFromQuery();
 }
 
 function initControls() {

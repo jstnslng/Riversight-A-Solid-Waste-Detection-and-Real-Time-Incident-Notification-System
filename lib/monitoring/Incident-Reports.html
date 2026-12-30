@@ -267,7 +267,7 @@
                 <th>Detection Type</th>
                 <th>Severity</th>
                 <th>Status</th>
-                <th></th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="incidentTableBody">
@@ -294,6 +294,30 @@
       </div>
 
     </main>
+  </div>
+
+  <div id="report-modal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="reportModalTitle">Incident Details</h3>
+        <button class="close-btn" type="button" data-action="close-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Incident ID:</strong> <span data-detail="id"></span></p>
+        <p><strong>Record Source:</strong> <span data-detail="source"></span></p>
+        <p><strong>Detection Type:</strong> <span data-detail="type"></span></p>
+        <p><strong>Location Node:</strong> <span data-detail="location"></span></p>
+        <p><strong>Camera ID:</strong> <span data-detail="camera"></span></p>
+        <p><strong>Severity:</strong> <span data-detail="severity"></span></p>
+        <p><strong>Status:</strong> <span data-detail="status"></span></p>
+        <p><strong>Confidence:</strong> <span data-detail="confidence"></span></p>
+        <p><strong>Waste Volume:</strong> <span data-detail="volume"></span></p>
+        <p><strong>Timestamp:</strong> <span data-detail="timestamp"></span></p>
+      </div>
+      <div class="modal-footer">
+        <button class="view-btn" type="button" data-action="close-modal">Close</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="../../js/shared/global.js"></script>
