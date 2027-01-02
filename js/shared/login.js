@@ -151,7 +151,7 @@ loginForm.addEventListener('submit', async (e) => {
         }
 
         const failedLoginAudit = {
-            userId: "Unknown",
+            userId: auth.currentUser?.uid || "Unknown",
             username: email,
             action: "Login",
             timestamp: serverTimestamp(),
