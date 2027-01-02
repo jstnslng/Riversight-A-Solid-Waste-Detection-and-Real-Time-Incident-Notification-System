@@ -13,6 +13,7 @@ import { getCachedData, setCachedData, invalidateCache } from "../shared/cache.j
 import {
     getAuth,
     createUserWithEmailAndPassword,
+    sendPasswordResetEmail,
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -46,6 +47,7 @@ const closeAddModalBtn = document.getElementById('closeAddModalBtn');
 const cancelAddBtn = document.getElementById('cancelAddBtn');
 
 const editUserModal = document.getElementById('editUserModal');
+const addEmailInput = document.getElementById('addEmail');
 const editUserForm = document.getElementById('editUserForm');
 const editPhoneInput = document.getElementById('editPhone');
 const closeEditModalBtn = document.getElementById('closeEditModalBtn');
@@ -73,6 +75,8 @@ let userData = {};
 let filteredUsersData = [];
 let currentPage = 1;
 const itemsPerPage = 10;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getInitials(name = '') {
     const parts = name.trim().split(' ').filter(Boolean);
@@ -146,6 +150,9 @@ function renderUsersTable(usersToRender) {
             <td><span class="status-badge ${statusKey}">${formattedStatus}</span></td>
             <td>${lastActiveText}</td>
             <td class="actions-cell">
+                <button class="row-icon-btn reset-password-btn" data-id="${user.id}" title="Send Password Reset Email" aria-label="Send Password Reset Email">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                </button>
                 <button class="row-icon-btn edit-user-btn" data-id="${user.id}" title="Edit">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></svg>
                 </button>
@@ -360,6 +367,52 @@ function attachRowActionListeners() {
             if (targetUser) openEditModal(targetUser);
         });
     });
+
+    document.querySelectorAll('.reset-password-btn').forEach(btn => {
+        const newBtn = btn.cloneNode(true);
+        btn.parentNode.replaceChild(newBtn, btn);
+
+        newBtn.addEventListener('click', async (e) => {
+            const buttonEl = e.currentTarget;
+            const userId = buttonEl.dataset.id;
+            const targetUser = allUsersData.find(u => u.id === userId);
+            const targetEmail = (targetUser?.email_address || targetUser?.email || '').trim();
+
+            if (!targetUser || !targetEmail) {
+                alert("This user does not have a valid email address on file.");
+                return;
+            }
+
+            if (!confirm(`Send a password reset email to ${targetEmail}?`)) {
+                return;
+            }
+
+            buttonEl.disabled = true;
+            try {
+                await sendPasswordResetEmail(auth, targetEmail);
+
+                const adminActor = userData.username || userData.email || auth.currentUser?.email || "Administrator";
+                await addDoc(collection(db, "audit"), {
+                    userId: auth.currentUser?.uid || "N/A",
+                    username: adminActor,
+                    action: "Password Reset",
+                    timestamp: serverTimestamp(),
+                    target: "Users",
+                    details: `Administrator ${adminActor} sent a password reset email to ${targetUser.username || userId} (${targetEmail}).`,
+                    role: userData.role || "Administrator",
+                    status: "Success"
+                });
+
+                invalidateCache('audit_logs');
+                alert(`Password reset email sent to ${targetEmail}.`);
+            } catch (err) {
+                console.error("Failed to send password reset email:", err);
+                alert(`Failed to send password reset email: ${err.message}`);
+            } finally {
+                buttonEl.disabled = false;
+            }
+        });
+    });
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -531,8 +584,23 @@ addUserForm?.addEventListener('submit', async (e) => {
     const firstName = document.getElementById('addFirstname').value.trim();
     const lastName = document.getElementById('addLastname').value.trim();
     const role = document.getElementById('addRole').value;
-    const email = createEmail(firstName, lastName);
     const password = createPassword();
+    let email;
+    let isGeneratedEmail = false;
+    try {
+        const resolved = resolveUserEmail(addEmailInput?.value, firstName, lastName);
+        email = resolved.email;
+        isGeneratedEmail = resolved.generated;
+    } catch (validationErr) {
+        addEmailInput?.setCustomValidity(validationErr.message);
+        addEmailInput?.reportValidity();
+        if (saveAddBtn) {
+            saveAddBtn.disabled = false;
+            saveAddBtn.innerText = 'Create User';
+        }
+        return;
+    }
+    addEmailInput?.setCustomValidity('');
 
     try {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
@@ -586,7 +654,7 @@ addUserForm?.addEventListener('submit', async (e) => {
 
         await addDoc(collection(db, "audit"), addingAudit);
 
-        showSuccessModal(email, password);
+        showSuccessModal(email, password, isGeneratedEmail);
 
     } catch (err) {
         console.error("Error creating user in Auth/Firestore:", err);
@@ -639,7 +707,22 @@ function createUsername(firstName, lastName, role) {
     return `${firstInitials}${cleanLast}_${role.toLowerCase()}`;
 }
 
-function showSuccessModal(email, password) {
+function resolveUserEmail(rawEmail, firstName, lastName) {
+    const cleaned = (rawEmail || '').trim().toLowerCase();
+    if (!cleaned) {
+        return { email: createEmail(firstName, lastName), generated: true };
+    }
+    if (!EMAIL_REGEX.test(cleaned)) {
+        throw new Error("Please enter a valid email address or leave it blank to auto-generate.");
+    }
+    return { email: cleaned, generated: false };
+}
+
+function showSuccessModal(email, password, isGeneratedEmail = true) {
+    const emailLabel = document.querySelector('#userSuccessModal label');
+    if (emailLabel) {
+        emailLabel.textContent = isGeneratedEmail ? 'Generated Email' : 'Account Email';
+    }
     document.getElementById('createdEmailDisplay').value = email;
     document.getElementById('createdPasswordDisplay').value = password;
     
